@@ -31,6 +31,9 @@ class MeOut(UserOut):
     kind: str
     api_key_scope: str | None = None
     scope: dict[str, Any]
+    # The editor: configured on this deployment, and allowed for this caller's role.
+    editor_enabled: bool = False
+    can_edit: bool = False
 
 
 class DevLoginRequest(BaseModel):
@@ -80,6 +83,39 @@ class AccessRequestOut(BaseModel):
     message: str
     status: str
     created_at: datetime | None = None
+
+
+class AccessRequestApprove(BaseModel):
+    """Approve a request: make the user an editor and give them one grant."""
+
+    kind: Literal["map", "folder"] = "folder"
+    value: str = Field(min_length=1, max_length=255)
+
+
+class NoteSaveIn(BaseModel):
+    """Save a note. Either the whole `text`, or `front_matter` and/or `body` (missing parts are
+    kept from the current file). `base_hash` is the hash the client loaded; a changed file
+    answers 409 with the current text."""
+
+    base_hash: str | None = Field(default=None, max_length=64)
+    front_matter: dict[str, Any] | None = None
+    body: str | None = Field(default=None, max_length=2_000_000)
+    text: str | None = Field(default=None, max_length=2_000_000)
+
+
+class NoteCreateIn(BaseModel):
+    folder: str = Field(min_length=1, max_length=255)
+    title: str = Field(min_length=1, max_length=200)
+    type: str | None = Field(default=None, max_length=64)
+    maps: list[str] = Field(default_factory=list)
+    front_matter: dict[str, Any] = Field(default_factory=dict)
+    body: str | None = Field(default=None, max_length=2_000_000)
+
+
+class NoteAppendIn(BaseModel):
+    content: str = Field(min_length=1, max_length=200_000)
+    section: str | None = Field(default=None, max_length=200)
+    base_hash: str | None = Field(default=None, max_length=64)
 
 
 class AmbientScope(BaseModel):

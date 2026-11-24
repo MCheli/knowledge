@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -10,6 +11,7 @@ from app.core.access import Principal
 from app.dependencies import get_principal, requires
 from app.index.db import reader
 from app.services import queries
+from app.services.editor import can_write
 from app.services.notes import note_payload
 
 router = APIRouter()
@@ -48,7 +50,10 @@ def get_note(path: str, principal: Principal = Depends(get_principal)):
         if row is None:
             raise _not_found()
         summary_only = not principal.can("note:full")
-        return note_payload(conn, principal.scope, row, summary_only=summary_only)
+        payload = note_payload(conn, principal.scope, row, summary_only=summary_only)
+    if not summary_only:
+        payload["can_edit"] = can_write(principal, row["path"], json.loads(row["maps"]))
+    return payload
 
 
 # --- search / facets / explore ----------------------------------------------
@@ -199,6 +204,7 @@ def diary_day(date: str, principal: Principal = Depends(requires("diary"))):
             for o in payload["outgoing"]
             if o["type"] != "diary" and not o["path"].startswith("03-diary/")
         ]
+        payload["can_edit"] = can_write(principal, row["path"], json.loads(row["maps"]))
         return payload
 
 

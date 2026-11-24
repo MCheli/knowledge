@@ -81,8 +81,15 @@ class Settings(BaseSettings):
     OWNER_EMAIL: str | None = None
     ALLOWED_EMAILS: str = ""
 
-    # basic-memory endpoint for later edit support (unused by the reader).
+    # basic-memory's MCP endpoint (streamable HTTP), the one writer of the vault. Unset means
+    # the editor is off: every write endpoint answers 503. The project is the basic-memory
+    # project that holds the vault; the timeout bounds one tool call.
     BASIC_MEMORY_URL: str | None = None
+    BASIC_MEMORY_PROJECT: str = "main"
+    BASIC_MEMORY_TIMEOUT_SECONDS: float = 30.0
+    # After a save, how long to wait for basic-memory to materialise the file in the vault
+    # before reindexing (its writes are accepted first and written to disk shortly after).
+    SAVE_SETTLE_SECONDS: float = 5.0
 
     # Dev-only login bypass. Honoured only outside production (see dev_login_enabled).
     DEV_LOGIN: bool = False
@@ -142,6 +149,10 @@ class Settings(BaseSettings):
     def dev_login_enabled(self) -> bool:
         """The bypass works only when asked for AND this is not production."""
         return self.DEV_LOGIN and not self.is_production
+
+    @property
+    def editor_enabled(self) -> bool:
+        return bool(self.BASIC_MEMORY_URL)
 
     @property
     def docs_enabled(self) -> bool:
