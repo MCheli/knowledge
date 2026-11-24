@@ -134,7 +134,7 @@ describe('buildGraph', () => {
   it('drops self links and edges to unknown nodes and builds adjacency', () => {
     const g = buildGraph(sample)
     expect(g.links).toHaveLength(4)
-    expect(g.links.map((l) => l.family)).toEqual(['relation', 'category', 'inline', 'inline'])
+    expect(g.links.map((l) => l.family)).toEqual(['relation', 'category', 'inline', 'diary'])
     expect([...neighbourhood(g, 'knowledge/Kei Truck.md')].sort()).toEqual([
       'knowledge/Alice Example.md',
       'knowledge/Kei Truck.md',

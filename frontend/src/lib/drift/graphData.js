@@ -17,6 +17,8 @@ export const EDGE_STYLES = {
   inline: { color: '#7fa7ff', brightness: 0.16, distance: 58, strength: 0.25 },
   relation: { color: '#5eead4', brightness: 0.3, distance: 42, strength: 0.5 },
   category: { color: '#f5d90a', brightness: 0.13, distance: 22, strength: 0.9 },
+  // Diary mentions are the bulk of the edges with diary on; they stay a whisper.
+  diary: { color: '#9aa3b8', brightness: 0.05, distance: 48, strength: 0.12 },
 }
 
 export function edgeFamily(kind) {
@@ -80,7 +82,8 @@ export function buildGraph(api, { sizeMode = 'words' } = {}) {
   const adjacency = new Map(nodes.map((n) => [n.id, new Set()]))
   for (const e of rawEdges) {
     if (!byId.has(e.source) || !byId.has(e.target) || e.source === e.target) continue
-    const family = edgeFamily(e.kind)
+    const diaryEnd = byId.get(e.source).isDiary || byId.get(e.target).isDiary
+    const family = diaryEnd ? 'diary' : edgeFamily(e.kind)
     links.push({
       source: e.source,
       target: e.target,

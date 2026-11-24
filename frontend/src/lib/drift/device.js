@@ -9,8 +9,8 @@ export const QUALITY = {
   full: {
     bloom: true,
     maxDpr: 1.5,
-    labels: 64,
-    alwaysLabelled: 14,
+    labels: 48,
+    alwaysLabelled: 12,
     particles: true,
     particlesPerLink: 1,
     maxParticleLinks: 8000,

@@ -372,7 +372,7 @@ export function createScene(el, options = {}) {
     paintLinks()
 
     // Direction particles ride the non-category edges, capped for very dense graphs.
-    const candidates = state.links.filter((l) => l.family !== 'category')
+    const candidates = state.links.filter((l) => l.family !== 'category' && l.family !== 'diary')
     const step = Math.max(1, Math.ceil(candidates.length / (quality.maxParticleLinks || 1)))
     flowLinks = candidates.filter((_, i) => i % step === 0)
     const m = flowLinks.length
@@ -398,13 +398,15 @@ export function createScene(el, options = {}) {
   /** Vertex colours encode faintness: dim everything, brighten the highlighted neighbourhood. */
   function paintLinks() {
     const hl = state.highlight
+    // Additive lines pile up in dense graphs: dim everything as the edge count grows.
+    const density = Math.min(1, Math.max(0.3, 3500 / Math.max(1, state.links.length)))
     for (let i = 0; i < state.links.length; i++) {
       const l = state.links[i]
       const style = EDGE_STYLES[l.family] || EDGE_STYLES.inline
-      let k = style.brightness
+      let k = style.brightness * density
       if (hl) {
         const lit = hl.has(idOf(l.source)) && hl.has(idOf(l.target))
-        k = lit ? 1 : style.brightness * 0.3
+        k = lit ? 1 : k * 0.3
       }
       tmpColor.set(style.color).multiplyScalar(k)
       for (let v = 0; v < 2; v++) {
