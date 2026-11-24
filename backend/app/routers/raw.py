@@ -3,8 +3,7 @@
 Owner only, signed in with a session. Everyone else (editors, viewers, people waiting on an
 access request, anonymous callers and every API key, the ambient key included) gets 404, as
 does everyone when the raw folder is not configured, so the area does not show it exists.
-There are no write endpoints. See app.services.raw for the path rules and the work-laptop
-exclusion.
+There are no write endpoints. See app.services.raw for the path rules.
 """
 
 from __future__ import annotations

@@ -3,8 +3,8 @@ transcripts and an on-demand grep.
 
 Everything here is read-only and never touches the index. Paths come from the client relative to
 the raw root; `resolve` refuses absolute paths, `..`, hidden segments, anything that resolves
-outside the root (symlinks included) and any segment named work-laptop, whatever its case. That
-folder holds summaries of work email and Slack, which stay out of this app entirely.
+outside the root (symlinks included). Every folder under the root is served alike, work-laptop
+included; the router keeps the whole area to the owner's session.
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-EXCLUDED_SEGMENTS = frozenset({"work-laptop"})
 TRANSCRIPTS_FOLDER = "house-transcripts"
 TEXT_SUFFIXES = frozenset(
     {".md", ".markdown", ".txt", ".text", ".log", ".csv", ".tsv", ".json", ".jsonl", ".ndjson"}
@@ -40,10 +39,6 @@ class RawError(Exception):
     """Anything the caller should see as 404: missing, refused or outside the root."""
 
 
-def is_excluded(name: str) -> bool:
-    return name.lower() in EXCLUDED_SEGMENTS
-
-
 def _hidden(name: str) -> bool:
     return name.startswith(".")
 
@@ -55,7 +50,7 @@ def check_relative(rel: str | None) -> PurePosixPath:
         raise RawError(rel)
     parts = [p for p in rel.split("/") if p not in ("", ".")]
     for part in parts:
-        if part == ".." or _hidden(part) or is_excluded(part):
+        if part == ".." or _hidden(part):
             raise RawError(rel)
     return PurePosixPath(*parts) if parts else PurePosixPath()
 
@@ -70,15 +65,15 @@ def resolve(root: Path, rel: str | None) -> tuple[Path, str]:
     if not target.is_relative_to(root):
         raise RawError(str(clean))
     real = target.relative_to(root)
-    # A symlink inside the root may still point into an excluded or hidden folder.
-    if any(is_excluded(p) or _hidden(p) for p in real.parts):
+    # A symlink inside the root may still point into a hidden folder.
+    if any(_hidden(p) for p in real.parts):
         raise RawError(str(clean))
     return target, real.as_posix() if real.parts else ""
 
 
 def _safe_child(root: Path, entry: os.DirEntry) -> Path | None:
-    """The resolved child if it may be shown, else None (hidden, excluded or escaping)."""
-    if _hidden(entry.name) or is_excluded(entry.name):
+    """The resolved child if it may be shown, else None (hidden or escaping)."""
+    if _hidden(entry.name):
         return None
     try:
         target = Path(entry.path).resolve(strict=True)
@@ -86,7 +81,7 @@ def _safe_child(root: Path, entry: os.DirEntry) -> Path | None:
         return None
     if not target.is_relative_to(root):
         return None
-    if any(is_excluded(p) or _hidden(p) for p in target.relative_to(root).parts):
+    if any(_hidden(p) for p in target.relative_to(root).parts):
         return None
     return target
 
@@ -209,7 +204,7 @@ def _transcript_files(root: Path) -> dict[str, Path]:
         return {}
     found: dict[str, Path] = {}
     for dirpath, dirnames, filenames in os.walk(base):
-        dirnames[:] = [d for d in dirnames if not _hidden(d) and not is_excluded(d)]
+        dirnames[:] = [d for d in dirnames if not _hidden(d)]
         for name in filenames:
             m = _DATE_FILE.match(name)
             if not m:
@@ -221,7 +216,7 @@ def _transcript_files(root: Path) -> dict[str, Path]:
                 continue
             if not resolved.is_relative_to(root) or not resolved.is_file():
                 continue
-            if any(is_excluded(p) or _hidden(p) for p in resolved.relative_to(root).parts):
+            if any(_hidden(p) for p in resolved.relative_to(root).parts):
                 continue
             found.setdefault(m.group(1), resolved)
     return found
@@ -332,8 +327,7 @@ def search(
 ) -> dict[str, Any]:
     """Case-insensitive substring search over text files, bounded by time and result count.
 
-    Walks without following symlinked folders and prunes hidden and excluded folders, so it
-    never reads work-laptop.
+    Walks without following symlinked folders and prunes hidden folders.
     """
     base, clean = resolve(root, within)
     if not base.is_dir():
@@ -344,14 +338,14 @@ def search(
     files_scanned = 0
     truncated = timed_out = False
     for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
-        dirnames[:] = sorted(d for d in dirnames if not _hidden(d) and not is_excluded(d))
+        dirnames[:] = sorted(d for d in dirnames if not _hidden(d))
         for name in sorted(filenames):
             if truncated or timed_out:
                 break
             if time.monotonic() > deadline:
                 timed_out = True
                 break
-            if _hidden(name) or is_excluded(name):
+            if _hidden(name):
                 continue
             path = Path(dirpath) / name
             if path.is_symlink():

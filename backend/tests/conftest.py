@@ -21,7 +21,7 @@ SCRATCH_VAULT = Path(tempfile.mkdtemp(prefix="knowledge-test-vault-")) / "vault"
 shutil.copytree(FIXTURE_VAULT, SCRATCH_VAULT)
 
 # The raw folder (made-up lines only), plus what git can't hold: a binary file, a hidden file
-# and symlinks that try to leave the root or reach work-laptop.
+# and symlinks that try to leave the root.
 FIXTURE_RAW = REPO_ROOT / "tests" / "fixtures" / "raw"
 SCRATCH_RAW = SCRATCH_VAULT.parent / "raw"
 shutil.copytree(FIXTURE_RAW, SCRATCH_RAW)
@@ -29,7 +29,6 @@ shutil.copytree(FIXTURE_RAW, SCRATCH_RAW)
 (SCRATCH_RAW / "notes" / ".secret.txt").write_text("hidden quokkafeather\n", encoding="utf-8")
 (SCRATCH_RAW / "notes" / "escape.md").symlink_to(SCRATCH_VAULT / "knowledge" / "Alice Example.md")
 (SCRATCH_RAW / "notes" / "outside").symlink_to(SCRATCH_VAULT, target_is_directory=True)
-(SCRATCH_RAW / "notes" / "sneaky").symlink_to(SCRATCH_RAW / "work-laptop", target_is_directory=True)
 (SCRATCH_RAW / "notes" / "inside.md").symlink_to(SCRATCH_RAW / "notes" / "readme.txt")
 
 
