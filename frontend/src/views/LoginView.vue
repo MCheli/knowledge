@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { googleLoginUrl, safeNext } from '@/lib/login'
 
 const router = useRouter()
 const route = useRoute()
@@ -21,14 +22,14 @@ const signInError = computed(() => errorMessages[route.query.error] || '')
 onMounted(async () => {
   if (!auth.initialized) await auth.init()
   if (auth.user) {
-    router.replace(route.query.next || '/')
+    router.replace(safeNext(route.query.next))
     return
   }
   await auth.loadConfig()
 })
 
 function googleLogin() {
-  window.location.href = '/api/auth/google/login'
+  window.location.href = googleLoginUrl(route.query.next)
 }
 
 async function devLogin() {
@@ -37,7 +38,7 @@ async function devLogin() {
   submitting.value = true
   try {
     await auth.devLogin(email.value.trim())
-    router.replace(route.query.next || '/')
+    router.replace(safeNext(route.query.next))
   } catch (e) {
     error.value = e.response?.data?.detail || 'Sign-in failed.'
   } finally {

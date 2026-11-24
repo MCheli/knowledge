@@ -36,6 +36,10 @@ Open http://localhost:5173, sign in with the dev login as the owner email from `
 
 Checks: `ruff check . && black --check . && pytest` in `backend/`;
 `npm run lint && npm run format:check && npm test && npm run build` in `frontend/`.
+Phone-width end-to-end checks (Playwright as an iPhone on WebKit and Chromium, against the
+built frontend served by the backend): `npx playwright install webkit chromium` once, then
+`npm run build && npm run test:e2e` in `frontend/` (set `E2E_PYTHON` to a Python that has the
+backend requirements, for example `../.venv/bin/python`).
 
 To index your own vault locally, set `KNOWLEDGE_VAULT_PATH` to its folder; the app never writes
 to it. To try the editor locally, run a basic-memory 1.0.0 whose project points at the same

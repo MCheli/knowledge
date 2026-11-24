@@ -10,6 +10,11 @@ import { collectPositions } from './layout'
 
 export const FLAT_BACKGROUND = 'rgba(0,0,0,0)'
 
+/** True once the force engine has given the node finite coordinates. */
+export function isPlaced(node) {
+  return Number.isFinite(node?.x) && Number.isFinite(node?.y)
+}
+
 function hexToRgba(hex, alpha) {
   const c = hex.replace('#', '')
   const r = parseInt(c.slice(0, 2), 16)
@@ -85,6 +90,10 @@ export function createFlatScene(el, options = {}) {
       const dim = hl && !hl.has(node.id)
       const active = node.id === state.selected || node.id === state.hovered
       const r = node.r * (active ? 1.3 : 1)
+      // force-graph can paint a frame before the engine has placed the nodes. Gradients reject
+      // non-finite coordinates (Safari throws), and an exception here ends the render loop for
+      // good: the canvas stays blank. Skip the node until it has a position.
+      if (!isPlaced(node) || !Number.isFinite(r)) return
       ctx.globalAlpha = dim ? 0.18 : 1
       // soft glow
       const glow = ctx.createRadialGradient(node.x, node.y, r * 0.4, node.x, node.y, r * 2.6)
@@ -113,6 +122,7 @@ export function createFlatScene(el, options = {}) {
       ctx.globalAlpha = 1
     })
     .nodePointerAreaPaint((node, color, ctx) => {
+      if (!isPlaced(node)) return
       ctx.fillStyle = color
       ctx.beginPath()
       ctx.arc(node.x, node.y, Math.max(node.r * 1.6, 4), 0, Math.PI * 2)
