@@ -1,0 +1,47 @@
+import { defineStore } from 'pinia'
+import * as authApi from '@/api/auth'
+
+export const useAuthStore = defineStore('auth', {
+  state: () => ({
+    user: null,
+    initialized: false,
+    config: null,
+  }),
+  getters: {
+    isOwner: (s) => s.user?.role === 'owner',
+    role: (s) => s.user?.role || null,
+  },
+  actions: {
+    async init() {
+      try {
+        const { data } = await authApi.me()
+        this.user = data
+      } catch {
+        this.user = null
+      } finally {
+        this.initialized = true
+      }
+    },
+    async loadConfig() {
+      if (this.config) return this.config
+      try {
+        const { data } = await authApi.config()
+        this.config = data
+      } catch {
+        this.config = { google_configured: false, dev_login: false }
+      }
+      return this.config
+    },
+    async devLogin(email) {
+      const { data } = await authApi.devLogin(email)
+      this.user = data
+    },
+    async logout() {
+      try {
+        await authApi.logout()
+      } finally {
+        this.user = null
+      }
+    },
+  },
+})

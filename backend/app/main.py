@@ -1,0 +1,113 @@
+"""FastAPI application entry point."""
+
+from __future__ import annotations
+
+import logging
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
+
+from app.config import check_production_settings, settings
+from app.core.headers import SecurityHeadersMiddleware
+from app.routers import health
+
+logger = logging.getLogger("knowledge")
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s :: %(message)s",
+)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    errors, warnings = check_production_settings(settings)
+    for warning in warnings:
+        logger.warning("Insecure production setting: %s", warning)
+    if errors:  # fail closed: refuse to serve with public secrets
+        for error in errors:
+            logger.error("INSECURE PRODUCTION SETTING: %s", error)
+        raise RuntimeError("FATAL: insecure production settings: " + " ".join(errors))
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    logger.info("Vault: %s; data dir: %s", settings.vault_path, settings.data_dir)
+    yield
+
+
+app = FastAPI(
+    title="Knowledge",
+    version="0.1.0",
+    lifespan=lifespan,
+    docs_url="/api/docs" if settings.docs_enabled else None,
+    openapi_url="/api/openapi.json" if settings.docs_enabled else None,
+    redoc_url=None,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.allowed_origins_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Authlib stores OAuth state across the Google round-trip in this signed cookie. Its name differs
+# from the JWT session cookie ('session') so Starlette never overwrites the JWT.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.JWT_SECRET,
+    session_cookie="knowledge_oauth_state",
+    https_only=settings.COOKIE_SECURE,
+    same_site="lax",
+)
+app.add_middleware(SecurityHeadersMiddleware)
+
+
+@app.exception_handler(Exception)
+async def _unhandled(_request: Request, exc: Exception):
+    logger.exception("Unhandled error: %s", exc)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+
+
+app.include_router(health.router, prefix="/api", tags=["health"])
+
+
+# Static frontend (production build copied to /app/static by the Dockerfile).
+STATIC_DIR = Path(os.environ.get("KNOWLEDGE_STATIC_DIR", "/app/static"))
+
+
+def static_file(static_dir: Path, full_path: str) -> Path | None:
+    """Return the file under static_dir that full_path names, or None.
+
+    The path arrives percent-decoded, so "..%2f" must not be allowed to escape the directory.
+    """
+    root = static_dir.resolve()
+    try:
+        candidate = (root / full_path).resolve()
+    except (OSError, ValueError):  # e.g. an embedded NUL byte
+        return None
+    if candidate.is_relative_to(root) and candidate.is_file():
+        return candidate
+    return None
+
+
+if STATIC_DIR.exists() and (STATIC_DIR / "index.html").exists():
+    assets_dir = STATIC_DIR / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def spa_fallback(full_path: str):
+        if full_path.startswith("api/"):
+            return JSONResponse(status_code=404, content={"detail": "Not found"})
+        candidate = static_file(STATIC_DIR, full_path)
+        if candidate:
+            return FileResponse(candidate)
+        return FileResponse(STATIC_DIR / "index.html")
+
+else:
+    logger.info("Static dir %s missing or empty; SPA not mounted (dev mode).", STATIC_DIR)
