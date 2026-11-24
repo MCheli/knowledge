@@ -1,0 +1,259 @@
+/* CodeMirror live-preview editor. Loaded only with the editor chunk. */
+
+.md-editor .cm-editor {
+  height: 100%;
+  background: transparent;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  font-size: 1.05rem;
+  line-height: 1.75rem;
+  color: #1e2128;
+}
+.dark .md-editor .cm-editor {
+  color: #f4f2ec;
+}
+.md-editor .cm-editor.cm-focused {
+  outline: none;
+}
+.md-editor .cm-scroller {
+  overflow: auto;
+  padding: 0.25rem 0 6rem;
+}
+.md-editor .cm-content {
+  padding: 0.5rem 0;
+  caret-color: #2f7f74;
+  max-width: 42rem;
+}
+.md-editor .cm-line {
+  padding: 0 0.25rem;
+}
+.md-editor .cm-activeLine {
+  background: rgba(63, 155, 142, 0.07);
+}
+.dark .md-editor .cm-activeLine {
+  background: rgba(94, 179, 166, 0.09);
+}
+.md-editor .cm-selectionBackground,
+.md-editor .cm-editor ::selection {
+  background: rgba(63, 155, 142, 0.25) !important;
+}
+.md-editor .cm-placeholder {
+  color: #7c828d;
+  font-style: italic;
+}
+.md-editor .cm-cursor {
+  border-left-color: #2f7f74;
+}
+
+/* Headings */
+.md-editor .cm-md-line-h {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: 0.9rem;
+  color: #15171c;
+}
+.dark .md-editor .cm-md-line-h {
+  color: #fbfaf7;
+}
+.md-editor .cm-md-line-h1 {
+  font-size: 1.6rem;
+  line-height: 2.2rem;
+}
+.md-editor .cm-md-line-h2 {
+  font-size: 1.3rem;
+  line-height: 1.9rem;
+  border-bottom: 1px solid #e8e4da;
+  padding-bottom: 0.15rem;
+}
+.dark .md-editor .cm-md-line-h2 {
+  border-bottom-color: #2a2e37;
+}
+.md-editor .cm-md-line-h3 {
+  font-size: 1.15rem;
+}
+.md-editor .cm-md-line-h4,
+.md-editor .cm-md-line-h5,
+.md-editor .cm-md-line-h6 {
+  font-size: 1.02rem;
+}
+
+/* Inline */
+.md-editor .cm-md-strong {
+  font-weight: 700;
+}
+.md-editor .cm-md-em {
+  font-style: italic;
+}
+.md-editor .cm-md-strike {
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+.md-editor .cm-md-link {
+  color: #26665d;
+  font-weight: 500;
+}
+.dark .md-editor .cm-md-link {
+  color: #5eb3a6;
+}
+.md-editor .cm-md-url {
+  color: #7c828d;
+  font-size: 0.9em;
+  text-decoration: underline;
+}
+.md-editor .cm-md-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86em;
+  background: #e8e4da;
+  border-radius: 0.25rem;
+  padding: 0 0.2em;
+}
+.dark .md-editor .cm-md-mono {
+  background: #2a2e37;
+}
+.md-editor .cm-md-mark {
+  color: #a9aeb7;
+  font-weight: 400;
+}
+.dark .md-editor .cm-md-mark {
+  color: #5c626d;
+}
+
+/* Lists and tasks */
+.md-editor .cm-md-line-list,
+.md-editor .cm-md-line-task {
+  padding-left: 0.25rem;
+}
+.md-editor .cm-md-bullet {
+  color: #3f9b8e;
+  display: inline-block;
+  width: 1ch;
+  text-align: center;
+}
+.md-editor .cm-md-list-mark {
+  color: #3f9b8e;
+}
+.md-editor .cm-md-checkbox {
+  width: 1rem;
+  height: 1rem;
+  margin: 0 0.1rem;
+  vertical-align: -0.15rem;
+  accent-color: #2f7f74;
+  cursor: pointer;
+}
+.md-editor .cm-md-line-done {
+  color: #7c828d;
+  text-decoration: line-through;
+  text-decoration-color: #d6d0c2;
+}
+
+/* Quotes and callouts */
+.md-editor .cm-md-line-quote {
+  border-left: 3px solid #d6d0c2;
+  padding-left: 0.75rem;
+  color: #3b4049;
+  background: rgba(244, 242, 236, 0.6);
+}
+.dark .md-editor .cm-md-line-quote {
+  border-left-color: #3b4049;
+  color: #d6d0c2;
+  background: rgba(42, 46, 55, 0.5);
+}
+.md-editor .cm-md-quote-text {
+  font-style: italic;
+}
+.md-editor .cm-md-line-callout-title {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  font-weight: 600;
+  font-style: normal;
+  border-left-color: #3f9b8e;
+  border-top-left-radius: 0.4rem;
+  border-top-right-radius: 0.4rem;
+}
+.md-editor .cm-md-line-callout-title[data-callout='warning'],
+.md-editor .cm-md-line-callout-title[data-callout='caution'] {
+  border-left-color: #d97706;
+}
+.md-editor .cm-md-line-callout-title[data-callout='tip'],
+.md-editor .cm-md-line-callout-title[data-callout='info'] {
+  border-left-color: #0284c7;
+}
+.md-editor .cm-md-callout-kind {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0 0.4rem;
+  border-radius: 0.3rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: #3f9b8e;
+  color: white;
+  vertical-align: 0.1rem;
+}
+
+/* Code */
+.md-editor .cm-md-line-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  line-height: 1.4rem;
+  background: #1e2128;
+  color: #f4f2ec;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+.dark .md-editor .cm-md-line-code {
+  background: #15171c;
+}
+.md-editor .cm-md-line-code .cm-md-mark {
+  color: #7c828d;
+}
+
+/* Tables: monospace so the pipes line up */
+.md-editor .cm-md-line-table {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  line-height: 1.4rem;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+/* Rules and comments */
+.md-editor .cm-md-hr {
+  display: inline-block;
+  width: 100%;
+  border-top: 1px solid #d6d0c2;
+  vertical-align: middle;
+}
+.dark .md-editor .cm-md-hr {
+  border-top-color: #3b4049;
+}
+.md-editor .cm-md-line-comment {
+  color: #a9aeb7;
+}
+
+/* Autocomplete */
+.md-editor .cm-tooltip.cm-tooltip-autocomplete {
+  border: 1px solid #d6d0c2;
+  border-radius: 0.6rem;
+  background: #fbfaf7;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  font-size: 0.9rem;
+}
+.dark .md-editor .cm-tooltip.cm-tooltip-autocomplete {
+  background: #1e2128;
+  border-color: #3b4049;
+  color: #f4f2ec;
+}
+.md-editor .cm-tooltip-autocomplete ul li {
+  padding: 0.3rem 0.6rem;
+}
+.md-editor .cm-tooltip-autocomplete ul li[aria-selected] {
+  background: rgba(63, 155, 142, 0.18);
+  color: inherit;
+}
+.md-editor .cm-completionDetail {
+  color: #7c828d;
+  font-style: normal;
+  margin-left: 0.5rem;
+  font-size: 0.8em;
+}

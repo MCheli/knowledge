@@ -400,6 +400,7 @@ def search(
         d = row_to_note(r)
         d["snippet"] = r["snippet"]
         d["score"] = round(-r["score"], 3)
+        d["aliases"] = json.loads(r["aliases"])  # the editor's [[link]] completion offers them
         out.append(d)
     return out
 

@@ -29,7 +29,7 @@ async function submit() {
     <div class="card max-w-lg">
       <p class="text-sm muted">
         You can read the maps and folders the owner granted you. Ask here for more, or for edit
-        access once the editor exists.
+        access: the owner can make you an editor for a map or a folder.
       </p>
       <form v-if="!sent" class="mt-3 space-y-2" @submit.prevent="submit">
         <textarea

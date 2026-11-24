@@ -30,6 +30,20 @@ export const routes = [
     component: () => import('@/views/NoteView.vue'),
     props: true,
   },
+  // The editor: full screen (no shell), CodeMirror loads lazily with this chunk only.
+  {
+    path: '/edit/:path(.*)',
+    name: 'note-edit',
+    component: () => import('@/views/NoteEditView.vue'),
+    props: true,
+    meta: { bare: true, editor: true },
+  },
+  {
+    path: '/new',
+    name: 'note-new',
+    component: () => import('@/views/NewNoteView.vue'),
+    meta: { editor: true },
+  },
   {
     path: '/request-access',
     name: 'request-access',
@@ -67,6 +81,7 @@ export function installGuards(router) {
     if (to.meta.public) return true
     if (!auth.user) return { name: 'login', query: { next: to.fullPath } }
     if (to.meta.owner && !auth.isOwner) return { name: 'home' }
+    if (to.meta.editor && !auth.canEdit) return { name: 'home' }
     return true
   })
 }

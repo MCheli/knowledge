@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import * as notesApi from '@/api/notes'
 import { useAsync } from '@/composables/useAsync'
 import { useNoteLinks } from '@/composables/useNoteLinks'
+import { useAuthStore } from '@/stores/auth'
 import { useNotesStore } from '@/stores/notes'
 import PageHeader from '@/components/PageHeader.vue'
 import NoteBody from '@/components/NoteBody.vue'
@@ -15,6 +16,7 @@ import NoteChip from '@/components/NoteChip.vue'
 
 const props = defineProps({ path: { type: String, required: true } })
 const notes = useNotesStore()
+const auth = useAuthStore()
 const { data, loading, error, load } = useAsync((p) => notes.fetch(p, { force: true }))
 const { handlers } = useNoteLinks()
 const backlinks = ref([])
@@ -46,7 +48,16 @@ async function loadBacklinks() {
     <p v-if="loading && !data" class="text-sm muted">Loading…</p>
     <p v-else-if="error" class="text-sm text-red-600">{{ error }}</p>
     <article v-else-if="data">
-      <PageHeader :title="data.title" />
+      <PageHeader :title="data.title">
+        <RouterLink
+          v-if="data.can_edit && auth.canEdit"
+          :to="{ name: 'note-edit', params: { path: data.path } }"
+          class="btn-ghost text-sm"
+          data-action="edit"
+        >
+          Edit
+        </RouterLink>
+      </PageHeader>
       <PropertyChips :note="data" />
       <p
         v-if="data.front_matter_error"

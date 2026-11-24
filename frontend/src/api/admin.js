@@ -16,5 +16,8 @@ export const getAmbientScope = () => api.get('/settings/ambient-scope')
 export const putAmbientScope = (scope) => api.put('/settings/ambient-scope', scope)
 export const listAccessRequests = () => api.get('/access-requests')
 export const resolveAccessRequest = (id) => api.post(`/access-requests/${id}/resolve`)
+export const approveAccessRequest = (id, kind, value) =>
+  api.post(`/access-requests/${id}/approve`, { kind, value })
+export const dismissAccessRequest = (id) => api.post(`/access-requests/${id}/dismiss`)
 export const rebuildIndex = () => api.post('/admin/rebuild')
 export const indexStatus = () => api.get('/admin/index')

@@ -10,6 +10,8 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     isOwner: (s) => s.user?.role === 'owner',
     role: (s) => s.user?.role || null,
+    /** May open the editor at all: an owner or editor, on a deployment with basic-memory. */
+    canEdit: (s) => !!s.user?.can_edit && !!s.user?.editor_enabled,
   },
   actions: {
     async init() {

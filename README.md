@@ -189,9 +189,19 @@ All endpoints are scoped by the caller's access. Details per endpoint live in th
   together, and what else those days mention).
 - **⌘K** command palette, hover previews on desktop, tap-and-hold previews on phones, dark and
   light themes, installable on an iPhone Home Screen.
-- **Users** (owner): allowlist, roles, grants, access requests, API keys, ambient scope, index
-  rebuild.
+- **Users** (owner): allowlist, roles, grants, access requests (approve / dismiss), API keys,
+  ambient scope, index rebuild.
 - **Drift** (`/drift`) and **Ambient** (`/ambient`): the 3D graph, below.
+- **Editor** (`/edit/<path>`, owner and editors): the Edit button on a note or diary day opens a
+  full-screen CodeMirror 6 editor with Obsidian-like live preview (headings, bold/italic, list
+  bullets, checkboxes you can tick, callouts, tables, wikilinks; the markup shows on the line
+  you are on), `[[` autocomplete from search with aliases (`[[Title|alias]]`), a properties panel
+  for the front matter (type, status, maps as chips, tags, aliases, other fields as key/value),
+  Save (⌘S) with the merge view when the file changed underneath (keep mine, use theirs, or
+  merge by hand), Cancel with an unsaved-changes guard, and **New note** (`/new`: folder, title,
+  type, maps; created from the matching template, then opened in the editor). On a phone the
+  editor is full screen with the formatting bar pinned above the keyboard. CodeMirror loads
+  lazily with the editor chunk only; the reader entry stays under the bundle limit.
 
 ## Drift: the 3D graph
 

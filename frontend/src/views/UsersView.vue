@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import * as admin from '@/api/admin'
 import * as notesApi from '@/api/notes'
 import PageHeader from '@/components/PageHeader.vue'
@@ -84,6 +84,13 @@ function draft(userId) {
   if (!grantDraft[userId]) grantDraft[userId] = { kind: 'map', value: '' }
   return grantDraft[userId]
 }
+const approvalDraft = reactive({})
+function approval(requestId) {
+  if (!approvalDraft[requestId]) approvalDraft[requestId] = { kind: 'folder', value: 'knowledge' }
+  return approvalDraft[requestId]
+}
+const pendingRequests = computed(() => requests.value.filter((r) => r.status === 'open'))
+const closedRequests = computed(() => requests.value.filter((r) => r.status !== 'open'))
 </script>
 
 <template>
@@ -222,22 +229,64 @@ function draft(userId) {
     <section>
       <h2 class="section-title">Access requests</h2>
       <div class="card">
+        <p class="mb-2 text-xs muted">
+          Approving makes the person an editor and gives them one grant (more can be added above).
+        </p>
         <ul class="divide-y divide-paper-200 dark:divide-ink-700">
-          <li v-for="r in requests" :key="r.id" class="flex items-center gap-2 py-2 text-sm">
+          <li
+            v-for="r in pendingRequests"
+            :key="r.id"
+            class="flex flex-wrap items-center gap-2 py-2 text-sm"
+            data-request
+          >
             <span class="font-medium">{{ r.email }}</span>
             <span class="muted">{{ r.message || 'wants edit access' }}</span>
-            <span class="ml-auto chip">{{ r.status }}</span>
-            <button
-              v-if="r.status === 'open'"
-              type="button"
-              class="btn-ghost py-1 text-xs"
-              @click="act(() => admin.resolveAccessRequest(r.id))"
+            <span class="text-xs muted">{{ r.created_at?.slice(0, 10) }}</span>
+            <form
+              class="ml-auto flex flex-wrap items-center gap-2"
+              @submit.prevent="
+                act(
+                  () => admin.approveAccessRequest(r.id, approval(r.id).kind, approval(r.id).value),
+                  'Request approved'
+                )
+              "
             >
-              Resolve
-            </button>
+              <select v-model="approval(r.id).kind" class="input w-auto py-1 text-xs">
+                <option value="folder">folder</option>
+                <option value="map">map</option>
+              </select>
+              <input
+                v-model="approval(r.id).value"
+                class="input max-w-[12rem] py-1 text-xs"
+                :placeholder="approval(r.id).kind === 'map' ? 'Map name' : 'Folder'"
+                :list="approval(r.id).kind === 'map' ? 'map-names' : undefined"
+                required
+              />
+              <button type="submit" class="btn-primary py-1 text-xs" data-action="approve">
+                Approve
+              </button>
+              <button
+                type="button"
+                class="btn-ghost py-1 text-xs"
+                data-action="dismiss"
+                @click="act(() => admin.dismissAccessRequest(r.id), 'Request dismissed')"
+              >
+                Dismiss
+              </button>
+            </form>
           </li>
-          <li v-if="!requests.length" class="py-2 text-sm muted">None.</li>
+          <li v-if="!pendingRequests.length" class="py-2 text-sm muted">No open requests.</li>
         </ul>
+        <details v-if="closedRequests.length" class="mt-2 text-sm">
+          <summary class="cursor-pointer muted">{{ closedRequests.length }} closed</summary>
+          <ul class="divide-y divide-paper-200 dark:divide-ink-700">
+            <li v-for="r in closedRequests" :key="r.id" class="flex items-center gap-2 py-1.5">
+              <span>{{ r.email }}</span>
+              <span class="muted">{{ r.message }}</span>
+              <span class="ml-auto chip">{{ r.status }}</span>
+            </li>
+          </ul>
+        </details>
       </div>
     </section>
 

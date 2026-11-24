@@ -5,6 +5,7 @@ import * as notesApi from '@/api/notes'
 import { useAsync } from '@/composables/useAsync'
 import { useNoteLinks } from '@/composables/useNoteLinks'
 import { useSwipe } from '@/composables/useSwipe'
+import { useAuthStore } from '@/stores/auth'
 import { longDate } from '@/lib/format'
 import NoteBody from '@/components/NoteBody.vue'
 import NoteChip from '@/components/NoteChip.vue'
@@ -13,6 +14,7 @@ import BacklinksList from '@/components/BacklinksList.vue'
 
 const props = defineProps({ date: { type: String, required: true } })
 const router = useRouter()
+const auth = useAuthStore()
 const { data, loading, error, load } = useAsync(async (d) => (await notesApi.diaryDay(d)).data)
 const { handlers } = useNoteLinks()
 const page = ref(null)
@@ -74,9 +76,19 @@ async function loadBacklinks() {
     <p v-if="loading && !data" class="text-sm muted">Loading…</p>
     <p v-else-if="error" class="text-sm text-red-600">{{ error }}</p>
     <article v-else-if="data">
-      <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">
-        {{ data.heading || longDate(date) }}
-      </h1>
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">
+          {{ data.heading || longDate(date) }}
+        </h1>
+        <RouterLink
+          v-if="data.can_edit && auth.canEdit"
+          :to="{ name: 'note-edit', params: { path: data.path } }"
+          class="btn-ghost text-sm"
+          data-action="edit"
+        >
+          Edit
+        </RouterLink>
+      </div>
       <div class="mt-2 flex flex-wrap gap-1.5 text-sm">
         <RouterLink
           v-if="data.summaries.month"

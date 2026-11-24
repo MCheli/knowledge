@@ -74,9 +74,28 @@ const icons = {
           {{ item.label }}
         </RouterLink>
       </nav>
+      <RouterLink
+        v-if="auth.canEdit"
+        :to="{ name: 'note-new' }"
+        class="mt-3 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-accent-700 hover:bg-paper-200 dark:text-accent-400 dark:hover:bg-ink-700"
+        data-action="new-note"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          class="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        New note
+      </RouterLink>
       <div class="mt-auto flex flex-col gap-1 px-1 text-xs">
         <RouterLink
-          v-if="!auth.isOwner"
+          v-if="!auth.isOwner && !auth.canEdit"
           to="/request-access"
           class="btn-ghost justify-start px-2 text-xs"
         >
@@ -109,10 +128,20 @@ const icons = {
           <button class="btn-ghost px-2 py-1 text-xs" type="button" @click="theme.toggle()">
             {{ theme.isDark ? 'Light' : 'Dark' }}
           </button>
+          <RouterLink
+            v-if="auth.canEdit"
+            :to="{ name: 'note-new' }"
+            class="btn-ghost px-2 py-1 text-xs text-accent-700 dark:text-accent-400"
+            data-action="new-note"
+            >+ New</RouterLink
+          >
           <RouterLink v-if="auth.isOwner" to="/users" class="btn-ghost px-2 py-1 text-xs"
             >Users</RouterLink
           >
-          <RouterLink v-else to="/request-access" class="btn-ghost px-2 py-1 text-xs"
+          <RouterLink
+            v-else-if="!auth.canEdit"
+            to="/request-access"
+            class="btn-ghost px-2 py-1 text-xs"
             >Access</RouterLink
           >
           <button
