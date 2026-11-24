@@ -4,7 +4,7 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import * as editorApi from '@/api/editor'
 import { useNotesStore } from '@/stores/notes'
 import { noteRoute } from '@/lib/routes'
-import { touchUpdated } from '@/lib/frontMatter'
+import { editorBody, touchUpdated } from '@/lib/frontMatter'
 import MarkdownEditor from '@/components/editor/MarkdownEditor.vue'
 import EditorToolbar from '@/components/editor/EditorToolbar.vue'
 import PropertiesPanel from '@/components/editor/PropertiesPanel.vue'
@@ -53,9 +53,9 @@ async function load() {
     } else if (!data.editor_enabled) {
       loadError.value = 'Editing is turned off on this deployment (no basic-memory endpoint).'
     }
-    raw.value = data
+    raw.value = { ...data, body: editorBody(data.body) }
     frontMatter.value = { ...data.front_matter }
-    body.value = data.body
+    body.value = raw.value.body
     config.value = cfg.data
   } catch (e) {
     loadError.value = editorApi.errorMessage(e, 'Could not load the note.')
@@ -75,16 +75,16 @@ async function save(overrideHash = null) {
       body: body.value,
       base_hash: overrideHash || raw.value.hash,
     })
-    raw.value = data
+    raw.value = { ...data, body: editorBody(data.body ?? body.value) }
     frontMatter.value = { ...(data.front_matter || fm) }
-    body.value = data.body ?? body.value
+    body.value = raw.value.body
     notes.invalidate()
     leaving = true
     router.push(noteRoute(data.path || props.path))
   } catch (e) {
     const detail = editorApi.conflictOf(e)
     if (detail && detail.current) {
-      conflict.value = detail.current
+      conflict.value = { ...detail.current, body: editorBody(detail.current.body) }
     } else if (detail) {
       saveError.value = 'The note was deleted while you were editing it.'
     } else {

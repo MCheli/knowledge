@@ -13,6 +13,7 @@ import sqlite3
 from typing import Any
 
 from app.core.access import AccessScope
+from app.vault.maps import MapNames
 from app.vault.parser import DIARY_FOLDER
 
 _NOTE_FIELDS = (
@@ -269,6 +270,11 @@ def _column_value(note: dict[str, Any], column: str) -> Any:
     return note.get("properties", {}).get(column)
 
 
+def map_names(conn: sqlite3.Connection) -> MapNames:
+    """The map-name resolver for this index (file name, title, heading, aliases, "X Hub"/"X")."""
+    return MapNames.load(conn)
+
+
 def map_table(
     conn: sqlite3.Connection,
     scope: AccessScope,
@@ -279,10 +285,10 @@ def map_table(
     where, params = scope.sql("n")
     rows = conn.execute(
         f"""SELECT {NOTE_COLUMNS} FROM notes n
-            WHERE EXISTS (SELECT 1 FROM note_maps m WHERE m.path = n.path AND m.map = ?
+            WHERE EXISTS (SELECT 1 FROM note_maps m WHERE m.path = n.path AND m.key = ?
                           AND m.via = 'category') AND {where}
             ORDER BY n.title COLLATE NOCASE""",
-        [map_name, *params],
+        [map_names(conn).key(map_name), *params],
     ).fetchall()
     columns = order or ["file.name", "type", "status", "updated"]
     table_rows = []
@@ -335,11 +341,20 @@ def list_maps(conn: sqlite3.Connection, scope: AccessScope) -> list[dict[str, An
 
 
 def find_map(conn: sqlite3.Connection, scope: AccessScope, name: str) -> sqlite3.Row | None:
+    """The map note for any of its names ("People", "People Hub", "people map", ...)."""
     where, params = scope.sql("n")
+    names = map_names(conn)
+    path = names.path_for(name)
+    if path is not None:
+        return conn.execute(
+            f"""SELECT {NOTE_COLUMNS} FROM notes n
+                WHERE n.path = ? AND n.type = 'map' AND n.folder = 'maps' AND {where}""",
+            [path, *params],
+        ).fetchone()
     return conn.execute(
         f"""SELECT {NOTE_COLUMNS} FROM notes n
             WHERE n.type = 'map' AND n.folder = 'maps' AND lower(n.title) = lower(?) AND {where}""",
-        [name, *params],
+        [name.strip(), *params],
     ).fetchone()
 
 
@@ -454,10 +469,10 @@ def explore(
         p.append(type_)
     if map_:
         conds.append(
-            "EXISTS (SELECT 1 FROM note_maps m WHERE m.path = n.path AND m.map = ? "
+            "EXISTS (SELECT 1 FROM note_maps m WHERE m.path = n.path AND m.key = ? "
             "AND m.via = 'category')"
         )
-        p.append(map_)
+        p.append(map_names(conn).key(map_))
     if tag:
         conds.append(
             "EXISTS (SELECT 1 FROM note_tags t WHERE t.path = n.path AND (t.tag = ? OR "
@@ -699,13 +714,14 @@ def graph(
             FROM notes n WHERE {node_where}""",
         params,
     ).fetchall()
+    names = map_names(conn)  # the map filter in Drift matches nodes by these names
     nodes: dict[str, dict[str, Any]] = {}
     for r in rows:
         nodes[r["path"]] = {
             "id": r["path"],
             "title": r["title"],
             "type": r["type"],
-            "maps": json.loads(r["maps"]),
+            "maps": names.resolve_all(json.loads(r["maps"])),
             "status": r["status"],
             "size_words": r["word_count"],
             "degree": 0,

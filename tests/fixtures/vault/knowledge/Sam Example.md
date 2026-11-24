@@ -3,6 +3,7 @@ title: Sam Example
 type: person
 categories:
   - "[[People]]"
+  - "[[People Hub]]"
   - "[[Family]]"
 tags:
   - person

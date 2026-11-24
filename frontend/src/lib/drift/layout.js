@@ -108,3 +108,59 @@ export function unpinAll(nodes) {
     delete n.fz
   }
 }
+
+/**
+ * The bounding box of the placed nodes (from their positions, so it is known before the
+ * renderer has built any objects), padded by each node's radius: { min, max, centre, diag },
+ * or null when nothing is placed yet.
+ */
+export function boundsOf(nodes) {
+  let found = false
+  const min = { x: Infinity, y: Infinity, z: Infinity }
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity }
+  for (const n of nodes || []) {
+    if (n.x == null || n.y == null || n.z == null) continue
+    if (![n.x, n.y, n.z].every(Number.isFinite)) continue
+    const r = Number.isFinite(n.r) ? n.r : 0
+    found = true
+    for (const c of ['x', 'y', 'z']) {
+      if (n[c] - r < min[c]) min[c] = n[c] - r
+      if (n[c] + r > max[c]) max[c] = n[c] + r
+    }
+  }
+  if (!found) return null
+  const centre = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 }
+  const diag = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z)
+  return { min, max, centre, diag }
+}
+
+/**
+ * Where a perspective camera must sit, looking at the bounds' centre along -z, to see the whole
+ * box: the same corner test three-render-objects uses for zoomToFit, computed from positions
+ * so the first frame of a saved layout is already framed. `fov` is vertical, in degrees;
+ * `padding` is the fraction of the view kept clear around the box.
+ */
+export function fitCamera(bounds, { fov = 75, aspect = 16 / 9, padding = 0.08 } = {}) {
+  if (!bounds) return null
+  const vHalf = (Math.max(1, fov * (1 - padding * 2)) / 2) * (Math.PI / 180)
+  const hHalf = Math.atan(Math.tan(vHalf) * Math.max(0.1, aspect))
+  const { min, max, centre } = bounds
+  let distance = 0
+  for (const x of [min.x, max.x]) {
+    for (const y of [min.y, max.y]) {
+      for (const z of [min.z, max.z]) {
+        const lx = x - centre.x
+        const ly = y - centre.y
+        const lz = z - centre.z
+        const d = Math.max(Math.abs(ly) / Math.tan(vHalf), Math.abs(lx) / Math.tan(hHalf)) + lz
+        if (d > distance) distance = d
+      }
+    }
+  }
+  distance = Math.max(distance, 10)
+  return {
+    position: { x: centre.x, y: centre.y, z: centre.z + distance },
+    lookAt: { ...centre },
+    distance,
+  }
+}

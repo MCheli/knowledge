@@ -18,10 +18,10 @@
   overflow: auto;
   padding: 0.25rem 0 6rem;
 }
+/* Full width: the content column lines up with the toolbar above it. */
 .md-editor .cm-content {
   padding: 0.5rem 0;
   caret-color: #2f7f74;
-  max-width: 42rem;
 }
 .md-editor .cm-line {
   padding: 0 0.25rem;

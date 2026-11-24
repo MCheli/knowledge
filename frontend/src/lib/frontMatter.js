@@ -123,3 +123,12 @@ export function touchUpdated(frontMatter, today = todayIso()) {
   if (!frontMatter || !('updated' in frontMatter)) return frontMatter
   return withField(frontMatter, 'updated', today)
 }
+
+/**
+ * The body as the editor shows it: without the blank line(s) that separate it from the front
+ * matter in the file. Otherwise the cursor starts on an empty first line and its active-line
+ * highlight draws a stray bar above the heading. The server puts the blank line back on save.
+ */
+export function editorBody(body) {
+  return String(body ?? '').replace(/^(?:[ \t]*\r?\n)+/, '')
+}

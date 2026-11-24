@@ -1,5 +1,5 @@
 ---
-title: Documents
+title: Documents Hub
 type: map
 categories: []
 tags:

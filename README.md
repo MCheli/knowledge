@@ -90,6 +90,13 @@ All variables use the `KNOWLEDGE_` prefix; see `.env.example`.
 - **API keys** (`kn_...`) carry a scope. The `ambient` scope is read-only graph and note summaries
   limited to the ambient scope the owner sets (default: `knowledge/` and `maps/`, excluding notes
   in the Health, Money and Documents maps).
+- **Map names**: wherever a name is matched to a map (a note's `categories`, member counts, map
+  pages, the Explore and Drift map filters, grants, the ambient scope's maps and excluded maps)
+  it is resolved through one function (`backend/app/vault/maps.py`) that accepts the map's file
+  name, title, first heading and aliases, each with or without a trailing " Hub", case-
+  insensitively. So `maps/People Hub.md` is still "People" to the notes and to a grant, and a note
+  naming both forms counts once. The index stores the resolved title (`note_maps`) and the lookup
+  table (`map_names`); scoping resolves configured names with a subquery.
 - **Edit access requests**: a viewer asks from the Request access page; the owner sees the open
   requests on the Users page and approves (the user becomes an editor and gets one grant) or
   dismisses them. (Pushing a notification to ntfy when a request arrives is still a TODO.)

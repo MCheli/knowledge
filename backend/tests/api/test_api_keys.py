@@ -46,7 +46,7 @@ def test_ambient_key_sees_graph_and_summaries_within_the_ambient_scope(owner, am
     assert "knowledge/Blood Pressure Log.md" not in ids
     assert "knowledge/Household Budget.md" not in ids
     assert "knowledge/Passport.md" not in ids
-    assert "maps/Health.md" not in ids and "maps/Money.md" not in ids
+    assert "maps/Health Hub.md" not in ids and "maps/Money Hub.md" not in ids
     assert "01-about-me/people.md" not in ids
     assert not any(e["target"] == "knowledge/Blood Pressure Log.md" for e in g["edges"])
 
@@ -81,7 +81,11 @@ def test_owner_can_change_the_ambient_scope(owner, ambient_key):
     )
     assert resp.status_code == 200
     ids = {n["id"] for n in client.get("/api/graph").json()["nodes"]}
-    assert ids == {"knowledge/Blood Pressure Log.md", "maps/Health.md"}
+    assert ids == {
+        "knowledge/Allergy List.md",  # says "[[Health Hub]]"
+        "knowledge/Blood Pressure Log.md",  # says "[[Health]]"
+        "maps/Health Hub.md",
+    }
     owner.put("/api/settings/ambient-scope", json=original)
     assert owner.get("/api/settings/ambient-scope").json() == original
 

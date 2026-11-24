@@ -36,7 +36,7 @@ def test_map_grant_scopes_every_endpoint(owner, viewer):
     assert viewer.get(f"/api/notes/{HATCH}").status_code == 200
     assert viewer.get(f"/api/notes/{ALICE}").status_code == 404
     assert viewer.get("/api/notes/maps/Vehicles.md").status_code == 200  # the map itself
-    assert viewer.get("/api/notes/maps/People.md").status_code == 404
+    assert viewer.get("/api/notes/maps/People Hub.md").status_code == 404
 
     # links inside a visible note to invisible notes render as plain text, not links
     truck = viewer.get(f"/api/notes/{TRUCK}").json()
@@ -117,6 +117,32 @@ def test_folder_grant_reveals_diary_years(owner, viewer):
     ).json()
     assert [d["date"] for d in co["days"]] == ["2026-11-22", "2026-11-20"]
     assert "Kei Truck" not in {r["title"] for r in co["related"]}  # Vehicles not granted here
+
+
+def test_map_grant_resolves_old_and_new_map_names(owner, viewer):
+    """A grant saying "People" (the file is People Hub.md) reveals the map and its members;
+    so does one saying "people hub" or the alias. The viewer never sees other maps."""
+    for value in ("People", "people hub", "People map"):
+        user = next(u for u in owner.get("/api/users").json() if u["id"] == viewer.user_id)
+        for g in user["grants"]:
+            owner.delete(f"/api/users/{viewer.user_id}/grants/{g['id']}")
+        grant(owner, viewer.user_id, "map", value)
+        assert viewer.get("/api/me").json()["scope"]["maps"] == [value]  # shown as configured
+        assert viewer.get(f"/api/notes/{ALICE}").status_code == 200, value
+        assert viewer.get("/api/notes/knowledge/Sam Example.md").status_code == 200, value
+        assert viewer.get("/api/notes/maps/People Hub.md").status_code == 200, value
+        assert viewer.get(f"/api/notes/{TRUCK}").status_code == 404, value
+        maps = viewer.get("/api/maps").json()["maps"]
+        assert [(m["name"], m["member_count"]) for m in maps] == [("People Hub", 3)], value
+        assert viewer.get("/api/maps/People").status_code == 200, value
+        assert viewer.get("/api/maps/People Hub").status_code == 200, value
+        ids = {n["id"] for n in viewer.get("/api/graph").json()["nodes"]}
+        assert ids == {
+            ALICE,
+            "knowledge/Bob Example.md",
+            "knowledge/Sam Example.md",
+            "maps/People Hub.md",
+        }, value
 
 
 def test_editor_is_also_default_deny(owner, server):

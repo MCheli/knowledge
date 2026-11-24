@@ -46,6 +46,68 @@ def test_ambient_key_never_receives_diary_or_excluded_notes(ambient_key):
     assert "01-about-me/people.md" not in ids
 
 
+PRIVATE_NOTES = (
+    "knowledge/Blood Pressure Log.md",  # categories: [[Health]]      (old name)
+    "knowledge/Allergy List.md",  # categories: [[Health Hub]]  (new name)
+    "knowledge/Household Budget.md",  # categories: [[Money]]
+    "knowledge/Passport.md",  # categories: [[Documents]]
+)
+PRIVATE_MAPS = ("maps/Health Hub.md", "maps/Money Hub.md", "maps/Documents Hub.md")
+
+
+def _visible_ids(client: TestClient) -> set[str]:
+    ids = set()
+    for params in ({}, {"scope": "all", "include_diary": "true"}):
+        ids |= {n["id"] for n in client.get("/api/graph", params=params).json()["nodes"]}
+    ids |= {n["path"] for n in client.get("/api/recent", params={"limit": 200}).json()["items"]}
+    ids |= {m["path"] for m in client.get("/api/maps").json()["maps"]}
+    return ids
+
+
+def test_excluded_maps_stay_excluded_under_old_and_new_names(owner, ambient_key):
+    """The maps were renamed to "Health Hub", "Money Hub" and "Documents Hub". Whether the
+    ambient scope says "Health" or "Health Hub", and whether a note says "[[Health]]" or
+    "[[Health Hub]]", none of those notes ever reaches an ambient key."""
+    client = keyed(ambient_key)
+    original = owner.get("/api/settings/ambient-scope").json()
+    assert original["exclude_maps"] == ["Health", "Money", "Documents"]  # the default, old names
+    try:
+        for exclude in (
+            ["Health", "Money", "Documents"],
+            ["Health Hub", "Money Hub", "Documents Hub"],
+            ["health", "MONEY HUB", "documents hub"],
+        ):
+            owner.put(
+                "/api/settings/ambient-scope",
+                json={"folders": ["knowledge", "maps"], "maps": [], "exclude_maps": exclude},
+            )
+            assert client.get("/api/me").json()["scope"]["exclude_maps"] == exclude
+            ids = _visible_ids(client)
+            assert "knowledge/Kei Truck.md" in ids and "maps/Vehicles.md" in ids, exclude
+            for path in PRIVATE_NOTES + PRIVATE_MAPS:
+                assert path not in ids, (exclude, path)
+                assert client.get(f"/api/notes/{path}").status_code == 404, (exclude, path)
+            edges = client.get("/api/graph").json()["edges"]
+            assert not any(
+                e["source"] in PRIVATE_NOTES + PRIVATE_MAPS
+                or e["target"] in PRIVATE_NOTES + PRIVATE_MAPS
+                for e in edges
+            ), exclude
+        # Excluding only Health (old name) hides both Health notes and nothing else private.
+        owner.put(
+            "/api/settings/ambient-scope",
+            json={"folders": ["knowledge", "maps"], "maps": [], "exclude_maps": ["Health"]},
+        )
+        ids = _visible_ids(client)
+        assert "knowledge/Blood Pressure Log.md" not in ids
+        assert "knowledge/Allergy List.md" not in ids
+        assert "maps/Health Hub.md" not in ids
+        assert "knowledge/Household Budget.md" in ids and "knowledge/Passport.md" in ids
+    finally:
+        owner.put("/api/settings/ambient-scope", json=original)
+    assert owner.get("/api/settings/ambient-scope").json() == original
+
+
 def test_key_is_only_accepted_in_the_header(ambient_key):
     """The page keeps the key out of the path and query so it never reaches server logs."""
     anon = TestClient(app)

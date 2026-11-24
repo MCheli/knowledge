@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { usePreviewStore } from '@/stores/preview'
 import { useNotesStore } from '@/stores/notes'
 import { noteRoute } from '@/lib/routes'
@@ -9,6 +10,7 @@ import PropertyChips from '@/components/PropertyChips.vue'
 
 const preview = usePreviewStore()
 const notes = useNotesStore()
+const route = useRoute()
 const note = ref(null)
 const loading = ref(false)
 
@@ -26,6 +28,12 @@ watch(
       loading.value = false
     }
   }
+)
+
+// The card is anchored to where the link was: a route change or a scroll moves it away.
+watch(
+  () => route?.fullPath,
+  () => preview.hide()
 )
 
 const chipNote = computed(() =>
@@ -47,13 +55,21 @@ function onDocClick(e) {
   if (e.target.closest?.('[data-preview-card]')) return
   preview.hide()
 }
+function onScroll(e) {
+  if (!preview.path) return
+  if (e.target?.closest?.('[data-preview-card]')) return // scrolling inside the sheet
+  preview.hide()
+}
 onMounted(() => {
   document.addEventListener('keydown', onKey)
   document.addEventListener('click', onDocClick, true)
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true })
 })
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
   document.removeEventListener('click', onDocClick, true)
+  document.removeEventListener('scroll', onScroll, { capture: true })
+  preview.cancelHide()
 })
 </script>
 
@@ -77,6 +93,7 @@ onBeforeUnmount(() => {
               : 'card pointer-events-auto fixed shadow-lg'
           "
           :style="preview.sheet ? undefined : cardStyle"
+          @mouseenter="preview.cancelHide()"
           @mouseleave="!preview.sheet && preview.hide()"
         >
           <p v-if="loading" class="text-sm muted">Loading…</p>

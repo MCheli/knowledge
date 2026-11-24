@@ -45,8 +45,13 @@ export function useNoteLinks() {
   }
 
   function onMouseOut(event) {
-    if (!linkTarget(event)) return
+    const a = linkTarget(event)
+    if (!a) return
+    // Moving between the link's own children is not leaving it.
+    if (event.relatedTarget && a.contains(event.relatedTarget)) return
     clearTimeout(hoverTimer)
+    // The card (NotePreview) cancels this when the pointer reaches it in time.
+    if (preview.path && !preview.sheet) preview.scheduleHide()
   }
 
   function onTouchStart(event) {
