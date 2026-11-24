@@ -15,7 +15,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import check_production_settings, settings
 from app.core.headers import SecurityHeadersMiddleware
-from app.routers import admin, api_keys, auth, graph, health, me, notes, users
+from app.routers import admin, api_keys, auth, editor, graph, health, me, notes, users
 
 logger = logging.getLogger("knowledge")
 logging.basicConfig(
@@ -94,6 +94,8 @@ app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(me.router, prefix="/api", tags=["me"])
 app.include_router(users.router, prefix="/api", tags=["users"])
 app.include_router(api_keys.router, prefix="/api/api-keys", tags=["api-keys"])
+# The editor's GET /notes/{path}/raw must be matched before the reader's GET /notes/{path}.
+app.include_router(editor.router, prefix="/api", tags=["editor"])
 app.include_router(notes.router, prefix="/api", tags=["notes"])
 app.include_router(graph.router, prefix="/api", tags=["graph"])
 app.include_router(admin.router, prefix="/api", tags=["admin"])

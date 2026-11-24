@@ -17,6 +17,7 @@ from app.db.base import get_db
 from app.db.models import AccessRequest, AllowedEmail, Grant, User
 from app.dependencies import get_session_user, require_owner
 from app.schemas import (
+    AccessRequestApprove,
     AccessRequestCreate,
     AccessRequestOut,
     AllowlistAdd,
@@ -218,15 +219,7 @@ def list_access_requests(_: Principal = Depends(require_owner), db: Session = De
     ]
 
 
-@router.post("/access-requests/{request_id}/resolve", response_model=AccessRequestOut)
-def resolve_access_request(
-    request_id: int, _: Principal = Depends(require_owner), db: Session = Depends(get_db)
-):
-    row = db.get(AccessRequest, request_id)
-    if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
-    row.status = "resolved"
-    db.flush()
+def _request_out(row: AccessRequest) -> AccessRequestOut:
     return AccessRequestOut(
         id=row.id,
         user_id=row.user_id,
@@ -235,3 +228,56 @@ def resolve_access_request(
         status=row.status,
         created_at=row.created_at,
     )
+
+
+def _set_request_status(db: Session, request_id: int, new_status: str) -> AccessRequest:
+    row = db.get(AccessRequest, request_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    row.status = new_status
+    db.flush()
+    return row
+
+
+@router.post("/access-requests/{request_id}/resolve", response_model=AccessRequestOut)
+def resolve_access_request(
+    request_id: int, _: Principal = Depends(require_owner), db: Session = Depends(get_db)
+):
+    return _request_out(_set_request_status(db, request_id, "resolved"))
+
+
+@router.post("/access-requests/{request_id}/dismiss", response_model=AccessRequestOut)
+def dismiss_access_request(
+    request_id: int, _: Principal = Depends(require_owner), db: Session = Depends(get_db)
+):
+    """Close the request without changing the user."""
+    return _request_out(_set_request_status(db, request_id, "dismissed"))
+
+
+@router.post("/access-requests/{request_id}/approve", response_model=AccessRequestOut)
+def approve_access_request(
+    request_id: int,
+    payload: AccessRequestApprove,
+    _: Principal = Depends(require_owner),
+    db: Session = Depends(get_db),
+):
+    """Make the requester an editor (viewers only; the owner stays owner) and add one grant."""
+    row = db.get(AccessRequest, request_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    user = row.user
+    value = normalise_folder(payload.value) if payload.kind == "folder" else payload.value.strip()
+    if not value:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Empty grant value")
+    if user.role == "viewer":
+        user.role = "editor"
+    exists = db.scalar(
+        select(Grant).where(
+            Grant.user_id == user.id, Grant.kind == payload.kind, Grant.value == value
+        )
+    )
+    if exists is None:
+        db.add(Grant(user_id=user.id, kind=payload.kind, value=value))
+    row.status = "approved"
+    db.flush()
+    return _request_out(row)

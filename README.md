@@ -1,11 +1,14 @@
 # Knowledge
 
-A self-hosted reader for Mark's Markdown notes vault (people, places, projects, systems, diary),
-served at knowledge.markcheli.com. The vault stays the source of truth: the app mounts it
-read-only, indexes it into SQLite on start, keeps the index live with a file watcher, and serves a
-mobile-first web app plus a JSON API on top.
+A self-hosted reader and editor for Mark's Markdown notes vault (people, places, projects,
+systems, diary), served at knowledge.markcheli.com. The vault stays the source of truth: the app
+mounts it read-only, indexes it into SQLite on start, keeps the index live with a file watcher,
+and serves a mobile-first web app plus a JSON API on top. Edits never touch the files directly:
+every save is a call to basic-memory, the one tool that writes the vault (see
+[Editing](#editing-how-a-save-works)).
 
-- **Backend:** FastAPI (Python 3.11+), SQLite (FTS5), markdown-it-py, watchfiles
+- **Backend:** FastAPI (Python 3.11+), SQLite (FTS5), markdown-it-py, watchfiles, the `mcp`
+  client for basic-memory
 - **Frontend:** Vue 3, Vite, Tailwind, Pinia; installable Home Screen web app
 - **Packaging:** one Docker image that serves the SPA from `/app/static` and the API under `/api`
   on port 8000, with `GET /api/health` as the healthcheck
@@ -35,7 +38,9 @@ Checks: `ruff check . && black --check . && pytest` in `backend/`;
 `npm run lint && npm run format:check && npm test && npm run build` in `frontend/`.
 
 To index your own vault locally, set `KNOWLEDGE_VAULT_PATH` to its folder; the app never writes
-to it.
+to it. To try the editor locally, run a basic-memory 1.0.0 whose project points at the same
+folder (`basic-memory mcp --transport streamable-http --port 8765 --project <name>`) and set
+`KNOWLEDGE_BASIC_MEMORY_URL=http://127.0.0.1:8765/mcp` and `KNOWLEDGE_BASIC_MEMORY_PROJECT`.
 
 ## Docker
 
@@ -64,7 +69,10 @@ All variables use the `KNOWLEDGE_` prefix; see `.env.example`.
 | `KNOWLEDGE_API_KEY_PEPPER` | HMAC pepper for `kn_` API keys. |
 | `KNOWLEDGE_OWNER_EMAIL` | The owner: sees everything, manages users, grants and keys. |
 | `KNOWLEDGE_ALLOWED_EMAILS` | Comma list of extra Google accounts allowed to sign in (as viewers). |
-| `KNOWLEDGE_BASIC_MEMORY_URL` | Reserved for the editor (unused by the reader). |
+| `KNOWLEDGE_BASIC_MEMORY_URL` | basic-memory's MCP endpoint (streamable HTTP), e.g. `http://basic-memory:8000/mcp`. Empty turns the editor off: every write answers 503. |
+| `KNOWLEDGE_BASIC_MEMORY_PROJECT` | The basic-memory project holding the vault (default `main`). Its root must be the folder mounted at `KNOWLEDGE_VAULT_PATH`, so note paths mean the same thing on both sides. |
+| `KNOWLEDGE_BASIC_MEMORY_TIMEOUT_SECONDS` | Timeout for one MCP tool call (default 30). |
+| `KNOWLEDGE_SAVE_SETTLE_SECONDS` | How long a save waits for basic-memory's write to appear in the vault before reindexing (default 5). |
 | `KNOWLEDGE_DEV_LOGIN` | `1` enables `POST /api/auth/dev-login` outside production only. |
 | `KNOWLEDGE_ALLOWED_ORIGINS` | CORS origins, comma-separated. |
 | `KNOWLEDGE_WATCH` | `false` disables the file watcher (tests). |
@@ -75,9 +83,71 @@ All variables use the `KNOWLEDGE_` prefix; see `.env.example`.
 - **owner**: everything, plus the Users page (allowlist, roles, grants, API keys, ambient scope).
 - **editor** and **viewer**: default-deny. They see only the maps and folders the owner grants
   them, in every endpoint (notes, search, graph, backlinks, explore, diary, maps, facets).
+- **Writing**: the owner may edit any note; an editor may edit, create and append to notes their
+  grants cover (a folder grant covers the folder, a map grant covers notes whose `categories`
+  include that map, and a new note must land inside one of them). Viewers and API keys never
+  write. Templates (`templates/`) are copied, never edited through the app.
 - **API keys** (`kn_...`) carry a scope. The `ambient` scope is read-only graph and note summaries
   limited to the ambient scope the owner sets (default: `knowledge/` and `maps/`, excluding notes
   in the Health, Money and Documents maps).
+- **Edit access requests**: a viewer asks from the Request access page; the owner sees the open
+  requests on the Users page and approves (the user becomes an editor and gets one grant) or
+  dismisses them. (Pushing a notification to ntfy when a request arrives is still a TODO.)
+
+## Editing: how a save works
+
+The vault mount is read-only and the app never opens a note for writing. [basic-memory]
+(https://github.com/basicmachines-co/basic-memory) (1.0.0, `ghcr.io/basicmachines-co/basic-memory`)
+owns the files; the app talks to its MCP server over streamable HTTP with the official `mcp`
+Python client (`backend/app/services/basic_memory.py`), one short session per call, every call
+carrying `project=KNOWLEDGE_BASIC_MEMORY_PROJECT` and `output_format="json"`.
+
+| App action | basic-memory tool | Call |
+| --- | --- | --- |
+| Save a note (`PUT /api/notes/{path}`) | `bm_write` | `identifier=<vault path>`, `content=<whole file>`, `overwrite=true` |
+| New note (`POST /api/notes`) | `bm_write` | `identifier=<folder>/<title>.md`, `content=<filled template>`, `overwrite=false` (an existing note is a 409) |
+| Append to a note (`POST /api/notes/{path}/append`) | `bm_edit` | `command="append"`, `content=...` |
+| Append to a section | `bm_edit` | `command="replace_section"`, `section=<heading>`, `replace_subsections=false`, `content=<old section body + new lines>` |
+| Diagnostics | `bm_read` | `include_content=false` (metadata and checksum) |
+
+A save goes through these steps (`backend/app/routers/editor.py`, `services/editor.py`):
+
+1. **Permission.** The note must be visible to the caller and `can_write` must hold (owner, or
+   an editor whose grants cover the path or the note's maps). A save that would change the
+   note's `categories` so that it leaves the editor's grants is refused (403).
+2. **Optimistic concurrency.** The client sends `base_hash`, the sha256 of the text it loaded
+   from `GET /api/notes/{path}/raw`. The file is read fresh from the vault; if its hash differs
+   the answer is `409 {"detail": {"code": "conflict", "current": {text, hash, front_matter,
+   body}}}` and the UI shows the merge view. Nothing is written.
+3. **Compose.** The client sends `front_matter` (an object) and/or `body`, or the whole `text`.
+   Unchanged front matter keeps its original YAML text; changed front matter is dumped with keys
+   in order. A save identical to the file is a no-op (`unchanged: true`).
+4. **Write.** `bm_write(..., overwrite=true)`. basic-memory re-serialises the front matter and
+   adds a `permalink`, so the file that lands differs slightly from what was sent; the response
+   therefore reports the text and hash as they are on disk afterwards.
+5. **Land and reindex.** basic-memory accepts a write and materialises the file a moment later.
+   The app polls the vault for up to `KNOWLEDGE_SAVE_SETTLE_SECONDS` until the file changes
+   (`settled: false` in the response if it did not), then rebuilds the index (a full rebuild,
+   seconds) so the reader shows the new content at once. The file watcher would catch the change
+   too; the explicit rebuild just makes the response coherent.
+
+basic-memory's refusals come back as tool errors with a code and are mapped: `NOT_FOUND` 404,
+`ALREADY_EXISTS` and `REVISION_CONFLICT` 409, `INVALID_ARGUMENTS`/`UNSUPPORTED` 422, `LOCKED`
+423, an unreachable server 503, an unknown outcome 502. The detail always carries
+`{"code", "message", "source": "basic-memory"}`.
+
+New notes take their front matter from the vault's `templates/` folder: the template named after
+the folder (`templates/knowledge.md` for `knowledge/`), else one named after the type, else one
+whose `type: a | b | c` options include the type. `a | b | c` fields take the chosen type or the
+first option, `YYYY-MM-DD` becomes today, `Note Title` becomes the title, placeholder list items
+(`[[Map]]`, `type-tag`, `Nickname`) are replaced by the chosen maps and type, and placeholder body
+lines (`- [category] fact`, `- related_to [[Target]]`) are dropped. Without a fitting template
+the note gets `title`, `type`, `categories` and `updated`.
+
+Tests run against a fake basic-memory (`backend/tests/fake_basic_memory.py`): a real MCP server
+(the `mcp` package's `MCPServer` over streamable HTTP) implementing `bm_write`, `bm_edit` and
+`bm_read` with basic-memory 1.0.0's semantics, writing into a scratch copy of the fixture vault.
+Nothing in the test suite ever reaches a real basic-memory or a real vault.
 
 ## API
 
@@ -89,8 +159,13 @@ All endpoints are scoped by the caller's access. Details per endpoint live in th
 | `GET /api/health` | Liveness and index status |
 | `/api/auth/*` | Google login/callback, logout, config, dev login |
 | `GET /api/me` | The signed-in user, role and scope |
-| `GET /api/notes/{path}` | Rendered body, front matter, relations, observations, Bases views, outgoing links |
+| `GET /api/notes/{path}` | Rendered body, front matter, relations, observations, Bases views, outgoing links, `can_edit` |
 | `GET /api/notes/{path}/backlinks` | Notes linking here, with a context snippet |
+| `GET /api/notes/{path}/raw` | The file text, its hash, front matter and body (for the editor) |
+| `PUT /api/notes/{path}` | Save front matter and/or body (or whole text) with `base_hash`; 409 on conflict |
+| `POST /api/notes` | Create a note from a template: `folder`, `title`, `type`, `maps`, extra `front_matter`, `body` |
+| `POST /api/notes/{path}/append` | Append text to the note or to one of its sections |
+| `GET /api/editor/config` | Is editing on, what the caller may create (folders, maps), templates, types |
 | `GET /api/search?q=` | FTS5 search, ranked, title/alias boosted |
 | `GET /api/facets` | Counts by type, map, tag, status, year |
 | `GET /api/explore` | Filtered listing and co-mentions |
@@ -98,7 +173,7 @@ All endpoints are scoped by the caller's access. Details per endpoint live in th
 | `GET /api/diary/calendar?year=`, `/api/diary/{date}`, `/api/diary/on-this-day?date=` | Diary |
 | `GET /api/recent` | Recently changed notes |
 | `GET /api/graph`, `GET/PUT /api/graph/layout` | Graph nodes/edges and saved 3D layout |
-| `/api/users/*`, `/api/api-keys`, `/api/access-requests` | Owner administration |
+| `/api/users/*`, `/api/api-keys`, `/api/access-requests` | Owner administration; `POST /api/access-requests/{id}/approve` (`kind`, `value`) and `/dismiss` |
 
 ## What the reader does
 

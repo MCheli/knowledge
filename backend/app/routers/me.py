@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
+from app.config import settings
 from app.core.access import Principal
 from app.dependencies import requires
 from app.schemas import MeOut
@@ -24,4 +25,6 @@ def me(principal: Principal = Depends(requires("me"))) -> MeOut:
         kind=principal.kind,
         api_key_scope=principal.api_key_scope,
         scope=principal.scope.as_dict(),
+        editor_enabled=settings.editor_enabled,
+        can_edit=principal.kind == "session" and u.role in ("owner", "editor"),
     )
