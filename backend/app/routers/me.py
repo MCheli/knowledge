@@ -27,4 +27,5 @@ def me(principal: Principal = Depends(requires("me"))) -> MeOut:
         scope=principal.scope.as_dict(),
         editor_enabled=settings.editor_enabled,
         can_edit=principal.kind == "session" and u.role in ("owner", "editor"),
+        raw_enabled=principal.is_owner and settings.raw_dir is not None,
     )

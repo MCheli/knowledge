@@ -34,6 +34,8 @@ class MeOut(UserOut):
     # The editor: configured on this deployment, and allowed for this caller's role.
     editor_enabled: bool = False
     can_edit: bool = False
+    # The Raw area: the raw folder is mounted and the caller is the owner's session.
+    raw_enabled: bool = False
 
 
 class DevLoginRequest(BaseModel):

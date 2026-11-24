@@ -12,6 +12,8 @@ export const useAuthStore = defineStore('auth', {
     role: (s) => s.user?.role || null,
     /** May open the editor at all: an owner or editor, on a deployment with basic-memory. */
     canEdit: (s) => !!s.user?.can_edit && !!s.user?.editor_enabled,
+    /** The Raw area: the owner, on a deployment with the raw folder mounted. */
+    canSeeRaw: (s) => s.user?.role === 'owner' && !!s.user?.raw_enabled,
   },
   actions: {
     async init() {
