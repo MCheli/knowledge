@@ -111,8 +111,12 @@ def result_payload(structured: Any, text: str) -> dict[str, Any]:
     """Prefer a real structured object; a server that wraps a string as {"result": "..."}
     (the MCP SDK's convention for primitive returns) is unwrapped to that text."""
     if isinstance(structured, dict) and structured:
-        if set(structured) == {"result"} and isinstance(structured["result"], str):
-            return parse_tool_result(structured["result"])
+        if set(structured) == {"result"}:
+            inner = structured["result"]
+            if isinstance(inner, dict):
+                return inner  # basic-memory 1.0.0 wraps bm_write/bm_edit results this way
+            if isinstance(inner, str):
+                return parse_tool_result(inner)
         return structured
     return parse_tool_result(text)
 
