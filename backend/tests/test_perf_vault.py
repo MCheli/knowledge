@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import sqlite3
+import sys
 import time
 from pathlib import Path
 
@@ -20,6 +21,7 @@ def _load_generator():
     spec = importlib.util.spec_from_file_location("make_perf_vault", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
+    sys.modules[spec.name] = module  # dataclasses on 3.11 look the module up by name
     spec.loader.exec_module(module)
     return module
 
