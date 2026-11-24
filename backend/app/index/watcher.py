@@ -19,11 +19,24 @@ from app.index.builder import build_index
 logger = logging.getLogger("knowledge.watch")
 
 
-def _is_relevant(change: Change, path: str) -> bool:
-    parts = Path(path).parts
-    if any(p.startswith(".") for p in parts):
-        return False
-    return path.endswith(".md") or change == Change.deleted or Path(path).suffix == ""
+def make_filter(vault: Path):
+    """Only Markdown files (and directories, for renames) outside dotfolders of the vault.
+
+    The dotfolder check runs on the vault-relative path: the vault itself may live under a
+    dotfolder (e.g. a checkout in .claude/worktrees) and that must not silence every event.
+    """
+
+    def is_relevant(change: Change, path: str) -> bool:
+        p = Path(path)
+        try:
+            rel = p.relative_to(vault)
+        except ValueError:
+            rel = p
+        if any(part.startswith(".") for part in rel.parts):
+            return False
+        return path.endswith(".md") or change == Change.deleted or p.suffix == ""
+
+    return is_relevant
 
 
 class VaultWatcher:
@@ -62,7 +75,7 @@ class VaultWatcher:
         try:
             for changes in watch(
                 self.vault,
-                watch_filter=_is_relevant,
+                watch_filter=make_filter(self.vault),
                 debounce=self.debounce_ms,
                 step=200,
                 stop_event=self._stop,

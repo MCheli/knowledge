@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppShell from '@/components/AppShell.vue'
+import NotePreview from '@/components/NotePreview.vue'
+import CommandPalette from '@/components/CommandPalette.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -19,6 +21,10 @@ const bare = computed(() => route.meta.bare || !auth.user)
       </Transition>
     </RouterView>
   </AppShell>
+  <template v-if="auth.user">
+    <NotePreview />
+    <CommandPalette />
+  </template>
 </template>
 
 <style>
