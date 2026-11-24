@@ -28,6 +28,7 @@ aliases:
 status: active | past | retired | superseded
 updated: YYYY-MM-DD
 source: ai-compiled | stated | derived
+permalink: main/templates/knowledge
 ---
 
 # Note Title

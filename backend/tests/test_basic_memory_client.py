@@ -42,6 +42,11 @@ def test_result_payload_shapes():
     assert parse_tool_result("Created x.md") == {"text": "Created x.md"}
     assert result_payload({"action": "edited"}, "") == {"action": "edited"}
     assert result_payload({"result": '{"action": "edited"}'}, "") == {"action": "edited"}
+    # basic-memory 1.0.0 (FastMCP 4) wraps the bm_write / bm_edit dict as {"result": {...}}.
+    assert result_payload({"result": {"action": "edited", "checksum": "c"}}, "") == {
+        "action": "edited",
+        "checksum": "c",
+    }
     assert result_payload(None, '{"action": "edited"}') == {"action": "edited"}
 
 

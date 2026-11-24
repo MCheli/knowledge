@@ -31,6 +31,7 @@ _PLACEHOLDER_DATE = "YYYY-MM-DD"
 _PLACEHOLDER_TITLE = "Note Title"
 _PLACEHOLDER_LIST_ITEMS = {"[[Map]]", "type-tag", "Nickname"}
 _PLACEHOLDER_BODY_LINES = {"- [category] fact", "- related_to [[Target]]"}
+_TEMPLATE_IDENTITY_KEYS = {"permalink"}
 _SAFE_SEGMENT_RE = re.compile(r"^[^/\\\x00]+$")
 
 
@@ -315,6 +316,10 @@ def fill_template(
     tpl_fm, tpl_body, _, _ = split_front_matter(template.text)
     fm = {}
     for key, value in tpl_fm.items():
+        # basic-memory stamps its own permalink on every synced file, the template included;
+        # a new note must not inherit the template's identity.
+        if key in _TEMPLATE_IDENTITY_KEYS:
+            continue
         if isinstance(value, str):
             opts = _options(value)
             if key == "title":
