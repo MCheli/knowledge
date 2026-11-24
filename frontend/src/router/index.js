@@ -41,26 +41,27 @@ export const routes = [
     component: () => import('@/views/UsersView.vue'),
     meta: { owner: true },
   },
-  // Placeholders: another session builds the 3D graph and the ambient display here.
+  // Drift: the 3D graph (signed in) and the ambient kiosk slide (API key in the URL fragment).
+  // Both load the 3D code lazily so the reader pages stay light.
   {
     path: '/drift',
     name: 'drift',
-    component: () => import('@/views/PlaceholderView.vue'),
-    props: { title: 'Drift', body: 'The 3D graph view lands here.' },
+    component: () => import('@/views/DriftView.vue'),
     meta: { bare: true },
   },
   {
     path: '/ambient',
     name: 'ambient',
-    component: () => import('@/views/PlaceholderView.vue'),
-    props: { title: 'Ambient', body: 'The ambient display slide lands here.' },
-    meta: { bare: true },
+    component: () => import('@/views/AmbientView.vue'),
+    meta: { public: true, bare: true, kiosk: true },
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
 export function installGuards(router) {
   router.beforeEach(async (to) => {
+    // The kiosk has no session cookie; probing /api/me would only fail.
+    if (to.meta.kiosk) return true
     const auth = useAuthStore()
     if (!auth.initialized) await auth.init()
     if (to.meta.public) return true
