@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     # CORS, comma-separated. Stored raw so pydantic-settings doesn't JSON-decode it.
     ALLOWED_ORIGINS: str = "http://localhost:5173,http://localhost:8000"
 
+    # Origins allowed to embed /ambient in a frame (the ambient display's kiosk slideshow),
+    # comma-separated, e.g. http://127.0.0.1:8765. Empty keeps frame-ancestors 'none'.
+    AMBIENT_FRAME_ANCESTORS: str = ""
+
     @field_validator(
         "COOKIE_DOMAIN",
         "ENABLE_DOCS",

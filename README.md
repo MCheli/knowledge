@@ -68,6 +68,7 @@ All variables use the `KNOWLEDGE_` prefix; see `.env.example`.
 | `KNOWLEDGE_DEV_LOGIN` | `1` enables `POST /api/auth/dev-login` outside production only. |
 | `KNOWLEDGE_ALLOWED_ORIGINS` | CORS origins, comma-separated. |
 | `KNOWLEDGE_WATCH` | `false` disables the file watcher (tests). |
+| `KNOWLEDGE_AMBIENT_FRAME_ANCESTORS` | Origins allowed to embed `/ambient` in a frame (the ambient display kiosk), comma-separated. Empty keeps every page unframeable. |
 
 ## Access model
 

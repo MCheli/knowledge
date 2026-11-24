@@ -37,6 +37,9 @@ data/
 # Claude Code worktrees and local launch config
 .claude/
 
+# Generated performance vault (scripts/make_perf_vault.py)
+tests/fixtures/perf-vault/
+
 # Test artifacts
 playwright-report/
 test-results/
