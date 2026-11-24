@@ -49,6 +49,12 @@
   .page {
     @apply mx-auto w-full max-w-5xl px-4 pb-24 pt-4 sm:px-6 md:pb-10;
   }
+  .section-title {
+    @apply mb-2 mt-8 text-xs font-semibold uppercase tracking-wider muted;
+  }
+  .tile {
+    @apply card flex flex-col gap-1 transition-colors hover:border-accent-500;
+  }
 }
 
 /* Reading typography for rendered note bodies. */

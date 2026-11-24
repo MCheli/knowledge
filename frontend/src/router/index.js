@@ -31,6 +31,11 @@ export const routes = [
     props: true,
   },
   {
+    path: '/request-access',
+    name: 'request-access',
+    component: () => import('@/views/RequestAccessView.vue'),
+  },
+  {
     path: '/users',
     name: 'users',
     component: () => import('@/views/UsersView.vue'),

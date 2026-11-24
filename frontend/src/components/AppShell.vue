@@ -75,6 +75,13 @@ const icons = {
         </RouterLink>
       </nav>
       <div class="mt-auto flex flex-col gap-1 px-1 text-xs">
+        <RouterLink
+          v-if="!auth.isOwner"
+          to="/request-access"
+          class="btn-ghost justify-start px-2 text-xs"
+        >
+          Request edit access
+        </RouterLink>
         <button class="btn-ghost justify-start px-2 text-xs" type="button" @click="theme.toggle()">
           {{ theme.isDark ? 'Light theme' : 'Dark theme' }}
         </button>
@@ -90,6 +97,33 @@ const icons = {
     </aside>
 
     <main class="min-w-0 flex-1">
+      <!-- Phone top bar -->
+      <div
+        class="sticky top-0 z-20 flex items-center justify-between border-b border-paper-200 bg-paper-50/95 px-4 py-2 backdrop-blur safe-top md:hidden dark:border-ink-700 dark:bg-ink-900/95"
+      >
+        <RouterLink to="/" class="flex items-center gap-2 font-semibold">
+          <img src="/favicon.svg" alt="" class="h-6 w-6 rounded-md" />
+          Knowledge
+        </RouterLink>
+        <div class="flex items-center gap-1">
+          <button class="btn-ghost px-2 py-1 text-xs" type="button" @click="theme.toggle()">
+            {{ theme.isDark ? 'Light' : 'Dark' }}
+          </button>
+          <RouterLink v-if="auth.isOwner" to="/users" class="btn-ghost px-2 py-1 text-xs"
+            >Users</RouterLink
+          >
+          <RouterLink v-else to="/request-access" class="btn-ghost px-2 py-1 text-xs"
+            >Access</RouterLink
+          >
+          <button
+            class="btn-ghost px-2 py-1 text-xs"
+            type="button"
+            @click="auth.logout().then(() => $router.push('/login'))"
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
       <slot />
     </main>
 

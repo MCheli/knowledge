@@ -85,8 +85,11 @@ def _fts_body(note: ParsedNote) -> str:
     parts = []
     for section in note.sections:
         for line in section.lines:
-            if line.lstrip().startswith(("```", "~~~")):
+            stripped = line.lstrip()
+            if stripped.startswith(("```", "~~~")):
                 continue
+            if stripped.startswith("#"):
+                line = stripped.lstrip("#").strip()
             parts.append(line)
     return plain_text("\n".join(parts))
 

@@ -99,6 +99,26 @@ All endpoints are scoped by the caller's access. Details per endpoint live in th
 | `GET /api/graph`, `GET/PUT /api/graph/layout` | Graph nodes/edges and saved 3D layout |
 | `/api/users/*`, `/api/api-keys`, `/api/access-requests` | Owner administration |
 
+## What the reader does
+
+- **Home**: search with typeahead, On this day, map tiles, recently changed notes.
+- **Note page**: property chips, the rendered body with in-app wikilinks (callouts, task lists,
+  tables, code), Bases views rendered natively (the diary timeline with the mention sentence,
+  sortable/filterable map tables; anything else shows the raw YAML), relations as grouped cards,
+  observations by category, outgoing links and backlinks with context.
+- **Maps**: the curated content as written, then the automatic member table.
+- **Diary**: year heat map, day view with prev/next and swipe, month and year summaries, chips
+  for the notes linked that day, On this day.
+- **Explore**: facet filters and the co-mentions picker (diary days that mention several notes
+  together, and what else those days mention).
+- **⌘K** command palette, hover previews on desktop, tap-and-hold previews on phones, dark and
+  light themes, installable on an iPhone Home Screen.
+- **Users** (owner): allowlist, roles, grants, access requests, API keys, ambient scope, index
+  rebuild. `/drift` and `/ambient` are placeholders for the 3D graph and the ambient display.
+
+The index rebuilds fully on start (about 3 s for 3,000 notes) and again, debounced, whenever
+the vault changes; renames and bulk syncs therefore need no special handling.
+
 ## Layout
 
 ```
