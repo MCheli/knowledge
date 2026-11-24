@@ -24,13 +24,18 @@ RAW_REQUESTS = [
     ("/api/raw/transcripts/2026-11-20", {}),
     ("/api/raw/search", {"q": "kettle"}),
     ("/api/raw/list", {"path": "work-laptop"}),
-    ("/api/raw/file", {"path": "work-laptop/2026-11-20.md"}),
-    ("/api/raw/download", {"path": "work-laptop/2026-11-20.md"}),
-    ("/api/raw/search", {"q": "lanternfish", "path": "work-laptop"}),
+    ("/api/raw/list", {"path": "work-laptop/dumps"}),
+    ("/api/raw/file", {"path": "work-laptop/2026-11-22.md"}),
+    ("/api/raw/download", {"path": "work-laptop/2026-11-22.md"}),
+    ("/api/raw/search", {"q": "marmalade", "path": "work-laptop"}),
+    ("/api/raw/search", {"q": "marmalade"}),
     ("/api/raw/search", {"q": ""}),  # bad parameters must not answer 422 to a stranger
 ]
 MARKER = "quokkafeather"  # appears in raw fixtures only, never in the vault
-WORK_MARKER = "lanternfish"  # appears only in the made-up work-laptop fixture
+# The made-up raw/work-laptop folder, which the mounted work root replaces.
+SHADOWED_MARKER = "lanternfish"
+# The made-up mounted work root (tests/fixtures/raw-work, KNOWLEDGE_RAW_WORK_DIR).
+WORK_MARKER = "marmalade"
 
 
 def assert_all_hidden(client: TestClient) -> None:
@@ -132,26 +137,102 @@ def test_there_are_no_write_endpoints(owner):
 # --- work-laptop ------------------------------------------------------------------
 
 
-def test_work_laptop_is_served_to_the_owner_like_any_folder(owner):
-    names = {e["name"] for e in owner.get("/api/raw/list").json()["entries"]}
-    assert {"house-transcripts", "notes", "work-laptop"} <= names
+def test_mounted_work_root_is_a_top_level_folder(owner):
+    top = owner.get("/api/raw/list").json()["entries"]
+    names = [e["name"] for e in top]
+    assert {"house-transcripts", "notes", "work-laptop"} <= set(names)
+    assert names.count("work-laptop") == 1
+    entry = next(e for e in top if e["name"] == "work-laptop")
+    assert entry == {**entry, "path": "work-laptop", "kind": "dir", "size": None}
+    listing = owner.get("/api/raw/list", params={"path": "work-laptop"}).json()
+    assert [e["name"] for e in listing["entries"]] == ["dumps", "2026-11-22.md", "inside.md"]
+    assert listing["breadcrumbs"] == [
+        {"name": "Raw", "path": ""},
+        {"name": "work-laptop", "path": "work-laptop"},
+    ]
+    dumps = owner.get("/api/raw/list", params={"path": "work-laptop/dumps"}).json()
+    assert [e["path"] for e in dumps["entries"]] == ["work-laptop/dumps/summary.txt"]
+
+
+def test_mounted_work_root_is_viewed_and_downloaded(owner):
+    data = owner.get("/api/raw/file", params={"path": "work-laptop/2026-11-22.md"}).json()
+    assert data["path"] == "work-laptop/2026-11-22.md" and WORK_MARKER in data["content"]
+    assert data["breadcrumbs"][-1] == {"name": "2026-11-22.md", "path": "work-laptop/2026-11-22.md"}
+    inside = owner.get("/api/raw/file", params={"path": "work-laptop/inside.md"}).json()
+    assert inside["path"] == "work-laptop/dumps/summary.txt"  # a symlink inside the mount
+    resp = owner.get("/api/raw/download", params={"path": "work-laptop/dumps/summary.txt"})
+    assert resp.status_code == 200 and WORK_MARKER in resp.text
+    assert resp.headers["content-disposition"].startswith('attachment; filename="summary.txt"')
+
+
+def test_mounted_work_root_is_searchable(owner):
+    everywhere = owner.get("/api/raw/search", params={"q": WORK_MARKER.upper()}).json()
+    assert sorted(h["path"] for h in everywhere["results"]) == [
+        "work-laptop/2026-11-22.md",
+        "work-laptop/dumps/summary.txt",
+    ]
+    within = owner.get("/api/raw/search", params={"q": WORK_MARKER, "path": "work-laptop/dumps"})
+    assert [h["path"] for h in within.json()["results"]] == ["work-laptop/dumps/summary.txt"]
+    # The search of the whole area still covers the main root, and a search inside the mount
+    # stays inside it.
+    assert owner.get("/api/raw/search", params={"q": MARKER}).json()["results"]
+    inside = owner.get("/api/raw/search", params={"q": MARKER, "path": "work-laptop"}).json()
+    assert inside["results"] == []
+
+
+def test_mounted_work_root_takes_precedence_over_a_real_folder(owner):
+    """raw/work-laptop exists in the fixture too; with the mount set it is never served."""
+    for url, params in [
+        ("/api/raw/file", {"path": "work-laptop/2026-11-20.md"}),
+        ("/api/raw/download", {"path": "work-laptop/2026-11-20.md"}),
+        ("/api/raw/file", {"path": "notes/shadow.md"}),  # a symlink into raw/work-laptop
+        ("/api/raw/download", {"path": "notes/shadow.md"}),
+    ]:
+        assert owner.get(url, params=params).status_code == 404, (url, params)
+    notes = owner.get("/api/raw/list", params={"path": "notes"}).json()
+    assert "shadow.md" not in [e["name"] for e in notes["entries"]]
+    hits = owner.get("/api/raw/search", params={"q": SHADOWED_MARKER}).json()
+    assert hits["results"] == []
+
+
+def test_without_the_mount_a_real_work_laptop_folder_is_an_ordinary_folder(owner, monkeypatch):
+    monkeypatch.setattr(settings, "RAW_WORK_DIR", None)
     listing = owner.get("/api/raw/list", params={"path": "work-laptop"}).json()
     assert [e["name"] for e in listing["entries"]] == ["2026-11-20.md"]
     data = owner.get("/api/raw/file", params={"path": "work-laptop/2026-11-20.md"}).json()
-    assert WORK_MARKER in data["content"]
-    resp = owner.get("/api/raw/download", params={"path": "work-laptop/2026-11-20.md"})
-    assert resp.status_code == 200 and WORK_MARKER in resp.text
-    hits = owner.get("/api/raw/search", params={"q": WORK_MARKER}).json()["results"]
+    assert SHADOWED_MARKER in data["content"]
+    hits = owner.get("/api/raw/search", params={"q": SHADOWED_MARKER}).json()["results"]
     assert [h["path"] for h in hits] == ["work-laptop/2026-11-20.md"]
+    assert owner.get("/api/raw/search", params={"q": WORK_MARKER}).json()["results"] == []
 
 
-def test_work_laptop_is_404_for_everyone_else(server, owner, viewer, ambient_key, anon):
+@pytest.mark.parametrize("work_dir", [None, "", "/definitely/not/here"])
+def test_work_laptop_is_absent_when_the_mount_is_unset_or_missing(
+    owner, monkeypatch, tmp_path, work_dir
+):
+    main = tmp_path / "raw"
+    (main / "house-transcripts").mkdir(parents=True)
+    monkeypatch.setattr(settings, "RAW_DIR", str(main))
+    monkeypatch.setattr(settings, "RAW_WORK_DIR", work_dir)
+    names = [e["name"] for e in owner.get("/api/raw/list").json()["entries"]]
+    assert names == ["house-transcripts"]
+    for url in ("/api/raw/list", "/api/raw/file", "/api/raw/download"):
+        assert owner.get(url, params={"path": "work-laptop"}).status_code == 404
+    assert owner.get("/api/raw/search", params={"q": WORK_MARKER}).json()["results"] == []
+
+
+def test_the_mount_alone_does_not_open_the_area(owner, monkeypatch):
+    monkeypatch.setattr(settings, "RAW_DIR", None)
+    assert_all_hidden(owner)
+
+
+def test_mounted_work_root_is_404_for_everyone_else(server, owner, viewer, ambient_key, anon):
     """The work-laptop requests are part of RAW_REQUESTS; spell them out once more here."""
     grant(owner, viewer.user_id, "folder", "knowledge")
     keyed = TestClient(app, headers={"X-API-Key": ambient_key})
     for client in (viewer, keyed, anon, login(server, EDITOR)):
         for url, params in RAW_REQUESTS:
-            if "work-laptop" in params.get("path", ""):
+            if "work-laptop" in params.get("path", "") or params.get("q") == WORK_MARKER:
                 resp = client.get(url, params=params)
                 assert resp.status_code == 404, (url, params)
                 assert WORK_MARKER not in resp.text
@@ -181,6 +262,41 @@ def test_paths_outside_the_root_are_refused(owner, path):
     for url in ("/api/raw/list", "/api/raw/file", "/api/raw/download"):
         resp = owner.get(url, params={"path": path})
         assert resp.status_code == 404, (url, path, resp.status_code)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "work-laptop/../notes/readme.txt",  # .. never crosses from the mount to the main root
+        "work-laptop/../../vault/knowledge/Alice Example.md",
+        "work-laptop/to-main.txt",  # symlink to a main-root file
+        "work-laptop/to-main-dir",  # symlink to a main-root folder
+        "work-laptop/to-main-dir/readme.txt",
+        "work-laptop/to-vault.md",  # symlink to a vault file
+        "work-laptop/.hidden.txt",
+        "work-laptop/dumps\\summary.txt",
+        "work-laptop/2026-11-22.md\x00.txt",
+        "work-laptop/2026-11-20.md",  # only in the replaced raw/work-laptop
+        "notes/shadow.md",  # main-root symlink into the replaced raw/work-laptop
+        "/raw-work/2026-11-22.md",
+        "work-laptop/missing.md",
+    ],
+)
+def test_paths_escaping_across_the_two_roots_are_refused(owner, path):
+    for url in ("/api/raw/list", "/api/raw/file", "/api/raw/download"):
+        resp = owner.get(url, params={"path": path})
+        assert resp.status_code == 404, (url, path, resp.status_code)
+    resp = owner.get("/api/raw/search", params={"q": "the", "path": path})
+    assert resp.status_code == 404, ("search", path, resp.status_code)
+
+
+def test_searching_the_mount_never_follows_symlinks_out(owner):
+    data = owner.get("/api/raw/search", params={"q": MARKER, "path": "work-laptop"}).json()
+    assert data["results"] == []
+    alice = owner.get("/api/raw/search", params={"q": "Alice", "path": "work-laptop"}).json()
+    assert alice["results"] == []
+    hidden = owner.get("/api/raw/search", params={"q": "hidden marmalade"}).json()
+    assert hidden["results"] == []
 
 
 def test_listing_hides_escaping_symlinks_and_hidden_files(owner):
@@ -290,8 +406,11 @@ def test_raw_search_is_bounded(owner, monkeypatch):
 
 
 def test_raw_files_never_reach_the_index_or_default_search(owner):
-    assert owner.get("/api/search", params={"q": MARKER}).json()["results"] == []
     graph = owner.get("/api/graph", params={"scope": "all", "include_diary": "true"}).json()
-    assert not any("house-transcripts" in n["id"] or MARKER in str(n) for n in graph["nodes"])
     recent = owner.get("/api/recent").json()
-    assert MARKER not in str(recent) and "house-transcripts" not in str(recent)
+    for marker in (MARKER, WORK_MARKER, SHADOWED_MARKER):
+        assert owner.get("/api/search", params={"q": marker}).json()["results"] == []
+        assert marker not in str(graph) and marker not in str(recent)
+    for folder in ("house-transcripts", "work-laptop"):
+        assert not any(folder in n["id"] for n in graph["nodes"])
+        assert folder not in str(recent)

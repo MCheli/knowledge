@@ -2,9 +2,15 @@
 transcripts and an on-demand grep.
 
 Everything here is read-only and never touches the index. Paths come from the client relative to
-the raw root; `resolve` refuses absolute paths, `..`, hidden segments, anything that resolves
-outside the root (symlinks included). Every folder under the root is served alike, work-laptop
-included; the router keeps the whole area to the owner's session.
+the raw area; `resolve` refuses absolute paths, `..`, hidden segments, anything that resolves
+outside its root (symlinks included). Every folder is served alike, work-laptop included; the
+router keeps the whole area to the owner's session.
+
+The area can have more than one root. Besides the main one, a separately mounted folder (the
+work laptop's dumps, KNOWLEDGE_RAW_WORK_DIR) shows up as one more top-level folder, because
+Docker can't nest a mount inside the read-only /raw. A mounted folder takes precedence: a real
+folder of the same name in the main root is hidden and never served, even through a symlink.
+Each root is its own jail; nothing may resolve out of the root it was reached through.
 """
 
 from __future__ import annotations
@@ -18,6 +24,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 TRANSCRIPTS_FOLDER = "house-transcripts"
+WORK_FOLDER = "work-laptop"
 TEXT_SUFFIXES = frozenset(
     {".md", ".markdown", ".txt", ".text", ".log", ".csv", ".tsv", ".json", ".jsonl", ".ndjson"}
     | {".yaml", ".yml", ".toml", ".ini", ".ics", ".vtt", ".srt", ".xml", ".html", ".htm"}
@@ -55,33 +62,75 @@ def check_relative(rel: str | None) -> PurePosixPath:
     return PurePosixPath(*parts) if parts else PurePosixPath()
 
 
-def resolve(root: Path, rel: str | None) -> tuple[Path, str]:
-    """(absolute path, clean relative path) for rel under root, or RawError."""
+@dataclass(frozen=True)
+class Roots:
+    """The main raw root and the folders mounted beside it (top-level name -> resolved root)."""
+
+    main: Path
+    mounts: dict[str, Path] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Located:
+    """A resolved path and the root it was reached through."""
+
+    path: Path  # absolute, symlinks resolved
+    rel: str  # the clean path the client sees ("" is the top of the area)
+    root: Path
+    prefix: str  # the mount's top-level name, or "" for the main root
+
+
+def _join(prefix: str, real: PurePosixPath) -> str:
+    rest = real.as_posix() if real.parts else ""
+    return "/".join(p for p in (prefix, rest) if p)
+
+
+def _allowed(roots: Roots, root: Path, prefix: str, target: Path) -> PurePosixPath | None:
+    """target relative to root if it may be served, else None.
+
+    Refused: anything outside root, anything under a hidden segment (a symlink inside the root
+    may still point into a hidden folder), and anything in the main root under a folder that a
+    mount replaces.
+    """
+    if not target.is_relative_to(root):
+        return None
+    real = PurePosixPath(target.relative_to(root).as_posix())
+    if any(_hidden(p) for p in real.parts):
+        return None
+    if not prefix and real.parts and real.parts[0] in roots.mounts:
+        return None
+    return real
+
+
+def resolve(roots: Roots, rel: str | None) -> Located:
+    """Where rel points, through the mount it starts with or the main root, or RawError."""
     clean = check_relative(rel)
+    parts = clean.parts
+    if parts and parts[0] in roots.mounts:
+        root, prefix, sub = roots.mounts[parts[0]], parts[0], PurePosixPath(*parts[1:])
+    else:
+        root, prefix, sub = roots.main, "", clean
     try:
-        target = (root / clean).resolve(strict=True)
+        target = (root / sub).resolve(strict=True)
     except (OSError, RuntimeError, ValueError) as exc:
         raise RawError(str(clean)) from exc
-    if not target.is_relative_to(root):
+    real = _allowed(roots, root, prefix, target)
+    if real is None:
         raise RawError(str(clean))
-    real = target.relative_to(root)
-    # A symlink inside the root may still point into a hidden folder.
-    if any(_hidden(p) for p in real.parts):
-        raise RawError(str(clean))
-    return target, real.as_posix() if real.parts else ""
+    return Located(path=target, rel=_join(prefix, real), root=root, prefix=prefix)
 
 
-def _safe_child(root: Path, entry: os.DirEntry) -> Path | None:
-    """The resolved child if it may be shown, else None (hidden or escaping)."""
+def _safe_child(roots: Roots, where: Located, entry: os.DirEntry) -> Path | None:
+    """The resolved child if it may be shown, else None (hidden, escaping or replaced)."""
     if _hidden(entry.name):
         return None
+    if not where.rel and entry.name in roots.mounts:
+        return None  # the mount is listed in its place
     try:
         target = Path(entry.path).resolve(strict=True)
     except (OSError, RuntimeError):
         return None
-    if not target.is_relative_to(root):
-        return None
-    if any(_hidden(p) for p in target.relative_to(root).parts):
+    if _allowed(roots, where.root, where.prefix, target) is None:
         return None
     return target
 
@@ -117,42 +166,53 @@ def breadcrumbs(rel: str) -> list[dict[str, str]]:
     return crumbs
 
 
-def list_dir(root: Path, rel: str | None) -> dict[str, Any]:
-    target, clean = resolve(root, rel)
-    if not target.is_dir():
+def _entry(name: str, path: str, child: Path) -> dict[str, Any] | None:
+    try:
+        stat = child.stat()
+    except OSError:
+        return None
+    is_dir = child.is_dir()
+    return {
+        "name": name,
+        "path": path,
+        "kind": "dir" if is_dir else "file",
+        "size": None if is_dir else stat.st_size,
+        "modified": _mtime(stat),
+        "text": False if is_dir else looks_like_text(child),
+    }
+
+
+def list_dir(roots: Roots, rel: str | None) -> dict[str, Any]:
+    where = resolve(roots, rel)
+    clean = where.rel
+    if not where.path.is_dir():
         raise RawError(clean)
     entries: list[dict[str, Any]] = []
-    with os.scandir(target) as it:
+    with os.scandir(where.path) as it:
         for entry in it:
-            child = _safe_child(root, entry)
+            child = _safe_child(roots, where, entry)
             if child is None:
                 continue
-            try:
-                stat = child.stat()
-            except OSError:
-                continue
-            is_dir = child.is_dir()
-            entries.append(
-                {
-                    "name": entry.name,
-                    "path": f"{clean}/{entry.name}" if clean else entry.name,
-                    "kind": "dir" if is_dir else "file",
-                    "size": None if is_dir else stat.st_size,
-                    "modified": _mtime(stat),
-                    "text": False if is_dir else looks_like_text(child),
-                }
-            )
+            item = _entry(entry.name, f"{clean}/{entry.name}" if clean else entry.name, child)
+            if item is not None:
+                entries.append(item)
+    if not clean:
+        for name, mount in roots.mounts.items():
+            item = _entry(name, name, mount)
+            if item is not None:
+                entries.append(item)
     entries.sort(key=lambda e: (e["kind"] != "dir", e["name"].lower()))
     return {
         "path": clean,
         "breadcrumbs": breadcrumbs(clean),
         "entries": entries,
-        "has_transcripts": _transcripts_root(root) is not None,
+        "has_transcripts": _transcripts_root(roots) is not None,
     }
 
 
-def read_file(root: Path, rel: str | None) -> dict[str, Any]:
-    target, clean = resolve(root, rel)
+def read_file(roots: Roots, rel: str | None) -> dict[str, Any]:
+    where = resolve(roots, rel)
+    target, clean = where.path, where.rel
     if not target.is_file():
         raise RawError(clean)
     stat = target.stat()
@@ -171,12 +231,12 @@ def read_file(root: Path, rel: str | None) -> dict[str, Any]:
     return out
 
 
-def file_for_download(root: Path, rel: str | None) -> tuple[Path, str, bool]:
+def file_for_download(roots: Roots, rel: str | None) -> tuple[Path, str, bool]:
     """(path, file name, is text) for a download."""
-    target, clean = resolve(root, rel)
-    if not target.is_file():
-        raise RawError(clean)
-    return target, target.name, looks_like_text(target)
+    where = resolve(roots, rel)
+    if not where.path.is_file():
+        raise RawError(where.rel)
+    return where.path, where.path.name, looks_like_text(where.path)
 
 
 # --- house transcripts ----------------------------------------------------------
@@ -189,21 +249,21 @@ def is_iso_date(value: str) -> bool:
         return False
 
 
-def _transcripts_root(root: Path) -> Path | None:
+def _transcripts_root(roots: Roots) -> Located | None:
     try:
-        target, _ = resolve(root, TRANSCRIPTS_FOLDER)
+        where = resolve(roots, TRANSCRIPTS_FOLDER)
     except RawError:
         return None
-    return target if target.is_dir() else None
+    return where if where.path.is_dir() else None
 
 
-def _transcript_files(root: Path) -> dict[str, Path]:
-    """date -> file, for every YYYY-MM-DD.md under house-transcripts (any depth)."""
-    base = _transcripts_root(root)
+def _transcript_files(roots: Roots) -> dict[str, tuple[Path, str]]:
+    """date -> (file, client path), for every YYYY-MM-DD.md under house-transcripts (any depth)."""
+    base = _transcripts_root(roots)
     if base is None:
         return {}
-    found: dict[str, Path] = {}
-    for dirpath, dirnames, filenames in os.walk(base):
+    found: dict[str, tuple[Path, str]] = {}
+    for dirpath, dirnames, filenames in os.walk(base.path):
         dirnames[:] = [d for d in dirnames if not _hidden(d)]
         for name in filenames:
             m = _DATE_FILE.match(name)
@@ -214,25 +274,24 @@ def _transcript_files(root: Path) -> dict[str, Path]:
                 resolved = path.resolve(strict=True)
             except OSError:
                 continue
-            if not resolved.is_relative_to(root) or not resolved.is_file():
+            real = _allowed(roots, base.root, base.prefix, resolved)
+            if real is None or not resolved.is_file():
                 continue
-            if any(_hidden(p) for p in resolved.relative_to(root).parts):
-                continue
-            found.setdefault(m.group(1), resolved)
+            found.setdefault(m.group(1), (resolved, _join(base.prefix, real)))
     return found
 
 
-def transcript_calendar(root: Path) -> dict[str, Any]:
-    files = _transcript_files(root)
+def transcript_calendar(roots: Roots) -> dict[str, Any]:
+    files = _transcript_files(roots)
     days = []
     for date in sorted(files):
         try:
-            size = files[date].stat().st_size
+            size = files[date][0].stat().st_size
         except OSError:
             continue
         days.append({"date": date, "size": size})
     years = sorted({d["date"][:4] for d in days}, reverse=True)
-    return {"available": _transcripts_root(root) is not None, "years": years, "days": days}
+    return {"available": _transcripts_root(roots) is not None, "years": years, "days": days}
 
 
 @dataclass
@@ -291,11 +350,11 @@ def parse_transcript(text: str) -> tuple[list[dict[str, Any]], int]:
     return [e.as_dict() for e in entries], unparsed
 
 
-def transcript_day(root: Path, date: str) -> dict[str, Any]:
-    files = _transcript_files(root)
-    path = files.get(date)
-    if path is None:
+def transcript_day(roots: Roots, date: str) -> dict[str, Any]:
+    files = _transcript_files(roots)
+    if date not in files:
         raise RawError(date)
+    path, rel = files[date]
     text = path.read_bytes().decode("utf-8", errors="replace")
     lines, unparsed = parse_transcript(text)
     dates = sorted(files)
@@ -305,7 +364,7 @@ def transcript_day(root: Path, date: str) -> dict[str, Any]:
         rooms[line["room"]] = rooms.get(line["room"], 0) + 1
     return {
         "date": date,
-        "path": path.relative_to(root).as_posix(),
+        "path": rel,
         "lines": lines,
         "rooms": [{"name": k, "count": v} for k, v in sorted(rooms.items())],
         "unparsed": unparsed,
@@ -317,8 +376,24 @@ def transcript_day(root: Path, date: str) -> dict[str, Any]:
 # --- grep -----------------------------------------------------------------------
 
 
+def _search_walk(roots: Roots, base: Located):
+    """(dirpath, dirnames, filenames, root, prefix) under base, without following symlinked
+    folders, pruning hidden folders and, at the top of the main root, folders a mount replaces.
+    Searching the whole area walks every mount after the main root."""
+    walks = [base]
+    if not base.rel:
+        walks += [resolve(roots, name) for name in roots.mounts]
+    for where in walks:
+        for dirpath, dirnames, filenames in os.walk(where.path, followlinks=False):
+            top = not where.prefix and Path(dirpath) == where.root
+            dirnames[:] = sorted(
+                d for d in dirnames if not _hidden(d) and not (top and d in roots.mounts)
+            )
+            yield dirpath, dirnames, filenames, where.root, where.prefix
+
+
 def search(
-    root: Path,
+    roots: Roots,
     query: str,
     *,
     within: str | None = None,
@@ -329,16 +404,16 @@ def search(
 
     Walks without following symlinked folders and prunes hidden folders.
     """
-    base, clean = resolve(root, within)
-    if not base.is_dir():
+    base = resolve(roots, within)
+    clean = base.rel
+    if not base.path.is_dir():
         raise RawError(clean)
     needle = query.casefold()
     deadline = time.monotonic() + max_seconds
     results: list[dict[str, Any]] = []
     files_scanned = 0
     truncated = timed_out = False
-    for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
-        dirnames[:] = sorted(d for d in dirnames if not _hidden(d))
+    for dirpath, _dirnames, filenames, root, prefix in _search_walk(roots, base):
         for name in sorted(filenames):
             if truncated or timed_out:
                 break
@@ -357,7 +432,7 @@ def search(
             except OSError:
                 continue
             files_scanned += 1
-            rel = path.relative_to(root).as_posix()
+            rel = _join(prefix, PurePosixPath(path.relative_to(root).as_posix()))
             with handle:
                 for number, line in enumerate(handle, start=1):
                     if needle in line.casefold():
