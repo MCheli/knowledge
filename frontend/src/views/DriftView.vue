@@ -276,18 +276,27 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
     <div
       class="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-3 p-3 safe-top sm:p-4"
     >
+      <!-- The way out: Drift has no app shell, so this is the only navigation on a phone. -->
       <RouterLink
         to="/"
-        class="drift-panel pointer-events-auto flex items-center gap-2 rounded-full px-3 py-1.5 text-sm text-white/85 hover:text-white"
+        class="drift-panel pointer-events-auto flex shrink-0 items-center gap-1.5 rounded-full py-1.5 pl-2 pr-3 text-sm text-white/85 hover:text-white"
+        title="Back to Home"
+        aria-label="Back to Home"
+        data-action="drift-back"
       >
         <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M15 18l-6-6 6-6" />
         </svg>
+        <span class="font-semibold tracking-tight">Home</span>
+      </RouterLink>
+      <div
+        class="drift-panel pointer-events-auto hidden shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-sm text-white/85 sm:flex"
+      >
         <span class="font-semibold tracking-tight">Drift</span>
-        <span v-if="data.counts.value.total" class="hidden text-xs text-white/45 sm:inline">
+        <span v-if="data.counts.value.total" class="text-xs text-white/45">
           {{ data.counts.value.nodes }} notes · {{ data.counts.value.links }} links
         </span>
-      </RouterLink>
+      </div>
       <div class="mx-auto w-full max-w-md">
         <SearchFly ref="searchBox" :search="(q) => data.search(q)" @pick="flyTo" />
       </div>
@@ -371,7 +380,7 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
           :class="{ 'is-on': drifting }"
           @click="drifting ? stopDrift() : startDrift()"
         >
-          Drift
+          Auto-drift
         </button>
         <button
           type="button"

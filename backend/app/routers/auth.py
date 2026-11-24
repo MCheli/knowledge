@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -87,8 +87,35 @@ def _sign_in_failed(reason: str) -> RedirectResponse:
     return RedirectResponse(url=f"/login?error={reason}", status_code=status.HTTP_302_FOUND)
 
 
+NEXT_SESSION_KEY = "next"
+
+
+def safe_next(next_path: str | None) -> str:
+    """The in-app path to land on after Google sign-in: same-origin paths only, else '/'.
+
+    The login page passes the route the person asked for (for example /drift) as ?next=. An
+    absolute URL, a protocol-relative '//host' or the login page itself falls back to Home.
+    """
+    if not next_path or not next_path.startswith("/"):
+        return "/"
+    if next_path.startswith(("//", "/\\")):
+        return "/"
+    if next_path == "/login" or next_path.startswith(("/login?", "/login/")):
+        return "/"
+    return next_path
+
+
+def _pop_next(request: Request) -> str:
+    """Take the stored return path out of the OAuth session cookie (falls back to Home)."""
+    try:
+        stored = request.session.pop(NEXT_SESSION_KEY, None)
+    except AssertionError:  # SessionMiddleware not installed (unit tests on the bare router)
+        stored = None
+    return safe_next(stored)
+
+
 @router.get("/google/login")
-async def google_login(request: Request):
+async def google_login(request: Request, next_path: str | None = Query(default=None, alias="next")):
     oauth = oauth_client()
     if oauth is None:
         raise HTTPException(
@@ -96,6 +123,9 @@ async def google_login(request: Request):
             "Google OAuth is not configured. Set KNOWLEDGE_GOOGLE_CLIENT_ID and "
             "KNOWLEDGE_GOOGLE_CLIENT_SECRET, then restart.",
         )
+    # The return path rides along in the same signed session cookie Authlib uses for its state,
+    # so the callback can send the person where they were going instead of always to Home.
+    request.session[NEXT_SESSION_KEY] = safe_next(next_path)
     redirect_uri = settings.GOOGLE_REDIRECT_URI or str(request.url_for("google_callback"))
     return await oauth.google.authorize_redirect(request, redirect_uri)
 
@@ -104,6 +134,7 @@ async def google_login(request: Request):
 async def google_callback(request: Request, db: Session = Depends(get_db)):
     """Exchange the code, check the allowlist, upsert the user, set the session cookie.
 
+    Success lands on the path stored by /google/login (the page the person asked for) or Home.
     Every failure redirects to /login?error=<reason> (google, unverified, not-allowed). A Home
     Screen web app on iOS can deliver the callback twice for one sign-in; if the second copy
     already carries a valid session it goes straight to the app.
@@ -111,12 +142,13 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
     oauth = oauth_client()
     if oauth is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Google OAuth is not configured.")
+    next_path = _pop_next(request)
     try:
         token = await oauth.google.authorize_access_token(request)
     except Exception as exc:  # noqa: BLE001 - Authlib raises various subclasses
         existing = request.cookies.get(SESSION_COOKIE)
         if existing and decode_session_token(existing):
-            return RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
+            return RedirectResponse(url=next_path, status_code=status.HTTP_302_FOUND)
         logger.warning("Google OAuth code exchange failed: %s: %s", type(exc).__name__, exc)
         return _sign_in_failed("google")
 
@@ -134,6 +166,6 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         return _sign_in_failed("not-allowed")
 
     user = upsert_user(db, email, google_sub=sub, display_name=userinfo.get("name"))
-    redirect = RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
+    redirect = RedirectResponse(url=next_path, status_code=status.HTTP_302_FOUND)
     set_session_cookie(redirect, create_access_token(user.id))
     return redirect

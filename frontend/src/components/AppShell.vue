@@ -12,6 +12,7 @@ const theme = useThemeStore()
 const items = computed(() => {
   const base = [
     { name: 'home', label: 'Home', icon: 'home' },
+    { name: 'drift', label: 'Drift', icon: 'graph' },
     { name: 'search', label: 'Search', icon: 'search' },
     { name: 'maps', label: 'Maps', icon: 'map' },
     { name: 'diary', label: 'Diary', icon: 'calendar' },
@@ -27,6 +28,9 @@ function isActive(name) {
 
 const icons = {
   home: 'M3 11.5 12 4l9 7.5M5 10v10h14V10',
+  // Three linked notes, like the app icon: the graph view.
+  graph:
+    'M12 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-6.5 13a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm13 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM10.8 6.9 6.7 13m6.5-6.1 4.1 6.1M8 17.5h8',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-4-4',
   map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6Zm6-2v14m6-12v14',
   calendar: 'M4 6h16v14H4V6Zm0 4h16M8 3v5m8-5v5',
