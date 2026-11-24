@@ -82,6 +82,7 @@ All variables use the `KNOWLEDGE_` prefix; see `.env.example`.
 | `KNOWLEDGE_WATCH` | `false` disables the file watcher (tests). |
 | `KNOWLEDGE_AMBIENT_FRAME_ANCESTORS` | Origins allowed to embed `/ambient` in a frame (the ambient display kiosk), comma-separated. Empty keeps every page unframeable. |
 | `KNOWLEDGE_RAW_DIR` | The raw dumps folder, mounted read-only (e.g. `/raw`). The owner's session sees it in the Raw area (`/raw`: folder browser, file viewer, house-transcript calendar, on-demand grep); everyone else, and every API key, gets 404. It is never indexed, and any path segment named `work-laptop` (any case) is refused. Unset or missing hides the area. |
+| `KNOWLEDGE_AMBIENT_MODE` | The `/ambient` page's default fly-through mode (`flythrough`, `wander`, `orbit`, `hubhop`, `spiral`, `comet`, `linkwalk`, `still`). A `#mode=` in the page URL overrides it. Empty means `wander`. |
 
 ## Access model
 
@@ -229,8 +230,27 @@ gravity wells for their members.
   (summary, maps, links, open the note, fly there); hovering lights up its neighbourhood.
 - Filters: scope (`default` = knowledge + maps, `knowledge`, `all`), include diary days (off
   by default; diary nodes are small and grey), types, map, status. Filtering never moves nodes.
-- Auto-drift (`d`): the camera floats along a smooth path between interesting notes and shows
-  preview cards for notes near the camera. Any drag or scroll hands control back.
+- Flight modes: the **Flight** picker in the toolbar (top right on desktop, bottom bar on a
+  phone) flies the camera and shows preview cards for notes near it. Any press, touch or
+  scroll hands control back, and the mode resumes from where the camera is after 8 seconds
+  idle (not while a note card, the filters or the search box are open). The choice is kept in
+  `localStorage`; `d` switches between Still and the last moving mode. The modes
+  (`frontend/src/lib/drift/flight.js`):
+
+  | Mode | id | What it does |
+  | --- | --- | --- |
+  | Fly-through | `flythrough` | Flies straight through the cloud and out the far side, eases to a stop, turns to a new heading, and goes again. |
+  | Wander | `wander` | Drifts aimlessly in and around the cloud, gently looking about. The default. |
+  | Orbit | `orbit` | Circles the whole cloud slowly while the height and distance breathe. |
+  | Hub hop | `hubhop` | Glides from one well-linked note to another and pauses by each one. |
+  | Spiral | `spiral` | Spirals slowly in toward the core, then back out, and repeats. |
+  | Comet | `comet` | Swings far out on a long ellipse, then sweeps quickly through the middle. |
+  | Link walk | `linkwalk` | Follows links from note to note, wandering wherever they lead. |
+  | Still | `still` | No motion. Also the default for reduced-motion devices. |
+
+  Every mode eases into and out of its turns, and switching modes crossfades onto the new
+  path. 3D lite runs the same modes (the camera maths costs nothing next to rendering); the 2D
+  view plays each mode as a pan to where the camera looks and a zoom from how close it is.
 - Layout: the force layout runs once; the owner's **Save this layout** stores the positions
   (`PUT /api/graph/layout`) so every visit looks the same. New notes since the save are placed
   next to their neighbours and settled; **Re-layout** starts the simulation over.
@@ -242,15 +262,26 @@ gravity wells for their members.
 
 ### Ambient display (`/ambient`)
 
-A kiosk screensaver for the ambient display: full screen, no chrome, no cursor, auto-drift
-forever, data refreshed every 30 minutes, and it keeps the last good graph through network
+A kiosk screensaver for the ambient display: full screen, no chrome, no cursor, one flight
+mode forever, data refreshed every 30 minutes, and it keeps the last good graph through network
 errors (retrying with backoff). Authentication is an API key with the `ambient` scope in the
 URL **fragment**, which never reaches the server or its logs:
 
 ```
-https://knowledge.markcheli.com/ambient#key=kn_...            # previews on
-https://knowledge.markcheli.com/ambient#key=kn_...&privacy=1  # titles only, no preview text
+https://knowledge.markcheli.com/ambient#key=kn_...                       # previews on
+https://knowledge.markcheli.com/ambient#key=kn_...&privacy=1             # titles only, no preview text
+https://knowledge.markcheli.com/ambient#key=kn_...&privacy=1&mode=orbit  # pick the flight mode
 ```
+
+**Choosing the ambient flight mode.** The page flies one mode (ids in the Drift table above):
+
+1. `#mode=<id>` in the URL fragment, if present (changing the fragment later switches live);
+2. otherwise the server default, `KNOWLEDGE_AMBIENT_MODE=<id>` in the deployment's env
+   (served to the page in `GET /api/me` as `ambient_mode`; restart the container to apply);
+3. otherwise `wander`.
+
+To switch the ambient display later, change `KNOWLEDGE_AMBIENT_MODE` (affects every kiosk
+that has no `#mode=`), or add `&mode=<id>` to that kiosk's URL.
 
 The page reads the key once, keeps it in `sessionStorage`, strips it from the address bar and
 sends it as `X-API-Key`. It calls `GET /api/me`, `GET /api/graph`, `GET /api/graph/layout` and

@@ -1,13 +1,16 @@
 /**
  * The ambient kiosk authenticates with an API key carried in the URL fragment:
  *
- *   /ambient#key=kn_...&privacy=1
+ *   /ambient#key=kn_...&privacy=1&mode=orbit
  *
  * The fragment never leaves the browser, so the key stays out of server logs. The page reads it
  * once, keeps it in sessionStorage (survives a reload of the kiosk tab) and strips it from the
  * address bar. Privacy mode hides the text preview cards; it can be set in the fragment and
- * switched live with window.postMessage({ type: 'privacy', value: true|false }).
+ * switched live with window.postMessage({ type: 'privacy', value: true|false }). `mode` picks
+ * the fly-through mode (see flight.js); unknown names are ignored.
  */
+import { normalizeMode } from './flight'
+
 export const STORAGE_KEY = 'knowledge-ambient-key'
 const KEY_RE = /^kn_[A-Za-z0-9_-]{8,}$/
 
@@ -20,6 +23,7 @@ export function parseFragment(hash) {
     key: key && KEY_RE.test(key) ? key : null,
     privacy: privacyRaw != null && ['1', 'true', 'yes', 'on'].includes(privacyRaw.toLowerCase()),
     hasPrivacyParam: privacyRaw != null,
+    mode: normalizeMode(params.get('mode')),
   }
 }
 
@@ -34,7 +38,7 @@ export function stripKey(hash) {
 
 /**
  * Resolve the session: a key in the fragment wins and is stored; otherwise the stored key is
- * reused. Returns { key, privacy, cleanedHash } where cleanedHash is what the address bar should
+ * reused. Returns { key, privacy, mode, cleanedHash } where cleanedHash is what the address bar should
  * show (null when nothing needs changing).
  */
 export function resolveAmbientSession(hash, storage) {
@@ -57,6 +61,7 @@ export function resolveAmbientSession(hash, storage) {
   return {
     key,
     privacy: parsed.privacy,
+    mode: parsed.mode,
     cleanedHash: parsed.key ? stripKey(hash) : null,
   }
 }
