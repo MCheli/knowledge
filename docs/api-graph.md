@@ -52,6 +52,9 @@ Response:
 ```
 
 - `id` is the vault-relative path and is stable across rebuilds unless the file moves.
+- `maps` carries the map notes' titles (`"People Hub"`), whichever name the note's `categories`
+  used (`[[People]]`, `[[People Hub]]`, an alias), each map once; filter nodes by comparing with
+  a map node's `title`.
 - `type` is the front-matter type (`person`, `place`, `organisation`, `project`, `thing`,
   `technology`, `topic`, `event`, `map`) or folder-derived: `diary` (diary days), `summary`
   (other diary files), `about` (`01-about-me/`), `system` (`02-systems/`), `note` (no type).

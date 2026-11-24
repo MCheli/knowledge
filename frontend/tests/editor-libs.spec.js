@@ -3,6 +3,7 @@ import { diffLines, diffStats } from '@/lib/diff'
 import {
   asList,
   categoriesFor,
+  editorBody,
   extraEntries,
   formatValue,
   mapName,
@@ -77,6 +78,14 @@ describe('front matter helpers', () => {
     expect(withField(fm, 'new', 'v')).toEqual({ ...fm, new: 'v' })
     expect(touchUpdated(fm, '2026-11-24').updated).toBe('2026-11-24')
     expect(touchUpdated({ title: 'A' }, '2026-11-24')).toEqual({ title: 'A' })
+  })
+
+  it('drops the blank lines between the front matter and the body for the editor', () => {
+    expect(editorBody('\n# Title\n\ntext\n')).toBe('# Title\n\ntext\n')
+    expect(editorBody('\n  \n\r\n# Title')).toBe('# Title')
+    expect(editorBody('# Title\n\n')).toBe('# Title\n\n') // nothing to drop
+    expect(editorBody('')).toBe('')
+    expect(editorBody(null)).toBe('')
   })
 })
 

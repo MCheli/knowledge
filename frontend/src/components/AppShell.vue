@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import { navSectionFor } from '@/lib/routes'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -21,10 +22,7 @@ const items = computed(() => {
 })
 
 function isActive(name) {
-  if (name === 'home') return route.name === 'home' || route.name === 'note'
-  if (name === 'diary') return route.name === 'diary' || route.name === 'diary-day'
-  if (name === 'maps') return route.name === 'maps' || route.name === 'map'
-  return route.name === name
+  return navSectionFor(route.name) === name
 }
 
 const icons = {

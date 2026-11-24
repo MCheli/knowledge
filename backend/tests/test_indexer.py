@@ -33,7 +33,7 @@ def test_walk_skips_dotfolders_and_non_markdown():
 
 def test_counts(index):
     conn, result = index
-    assert result.notes == 47
+    assert result.notes == 48
     assert result.observations == 30
     assert conn.execute("SELECT COUNT(*) FROM notes WHERE is_diary_day=1").fetchone()[0] == 5
     assert conn.execute("SELECT COUNT(*) FROM notes WHERE is_underscore=1").fetchone()[0] == 3
@@ -92,6 +92,39 @@ def test_note_maps_include_the_map_itself(index):
     assert got["maps/Vehicles.md"] == "self"
 
 
+def test_note_maps_store_the_resolved_map_title(index):
+    """Notes say "People"; the map file is "People Hub.md". Membership lands under the title."""
+    conn, _ = index
+    rows = conn.execute("SELECT path, via FROM note_maps WHERE map='People Hub'").fetchall()
+    got = {r["path"]: r["via"] for r in rows}
+    assert got == {
+        "knowledge/Alice Example.md": "category",
+        "knowledge/Bob Example.md": "category",
+        "knowledge/Sam Example.md": "category",  # says both "People" and "People Hub": one row
+        "maps/People Hub.md": "self",
+    }
+    assert conn.execute("SELECT COUNT(*) FROM note_maps WHERE map='People'").fetchone()[0] == 0
+    # Both spellings of the Health map resolve to the same title.
+    health = conn.execute(
+        "SELECT path FROM note_maps WHERE map='Health Hub' AND via='category' ORDER BY path"
+    ).fetchall()
+    assert [r["path"] for r in health] == [
+        "knowledge/Allergy List.md",
+        "knowledge/Blood Pressure Log.md",
+    ]
+    # The lookup table knows every name the map answers to.
+    keys = {
+        r["key"] for r in conn.execute("SELECT key FROM map_names WHERE path='maps/People Hub.md'")
+    }
+    assert keys == {"people hub", "people", "people map"}
+    # Category links resolve to the renamed map file, so the graph keeps its category edges.
+    target = conn.execute(
+        "SELECT target FROM links WHERE source='knowledge/Alice Example.md' "
+        "AND kind='category' AND target_raw='People'"
+    ).fetchone()[0]
+    assert target == "maps/People Hub.md"
+
+
 def test_fts_table_covers_title_aliases_body(index):
     conn, _ = index
     hit = conn.execute("SELECT path FROM notes_fts WHERE notes_fts MATCH 'aliases:ali'").fetchall()
@@ -114,11 +147,11 @@ def test_rebuild_after_rename_is_consistent(tmp_path):
     shutil.copytree(FIXTURE_VAULT, vault)
     data = tmp_path / "data"
     first = build_index(vault, data)
-    assert first.notes == 47
+    assert first.notes == 48
     # Rename a note: links to the old basename go unresolved, the alias still resolves.
     (vault / "knowledge/Alice Example.md").rename(vault / "knowledge/Alice Renamed.md")
     second = build_index(vault, data)
-    assert second.notes == 47
+    assert second.notes == 48
     conn = sqlite3.connect(second.index_path)
     assert (
         conn.execute(

@@ -38,13 +38,26 @@ CREATE INDEX notes_diary ON notes(is_diary_day, date);
 
 -- One row per (note, map). via = 'category' for membership through front matter,
 -- 'self' for the map note itself (so a grant on a map reveals the map page too).
+-- `map` is the resolved map title (see app.vault.maps): a note saying "People" is stored under
+-- "People Hub" when that is the map note's title. `key` is its comparison form.
 CREATE TABLE note_maps (
     path TEXT NOT NULL REFERENCES notes(path) ON DELETE CASCADE,
     map TEXT NOT NULL,
+    key TEXT NOT NULL,
     via TEXT NOT NULL,
-    PRIMARY KEY (path, map)
+    PRIMARY KEY (path, key)
 );
 CREATE INDEX note_maps_map ON note_maps(map);
+CREATE INDEX note_maps_key ON note_maps(key);
+
+-- Every name a map note answers to (file name, title, heading, aliases, each with and without
+-- a trailing " Hub"), normalised, so configured names resolve inside SQL.
+CREATE TABLE map_names (
+    key TEXT PRIMARY KEY,
+    path TEXT NOT NULL REFERENCES notes(path) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    title_key TEXT NOT NULL
+);
 
 CREATE TABLE note_tags (
     path TEXT NOT NULL REFERENCES notes(path) ON DELETE CASCADE,

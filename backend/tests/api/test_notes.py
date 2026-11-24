@@ -28,7 +28,7 @@ def test_note_payload_shape(owner):
     assert any("hardware store" in m for m in nov20["mentions"])
     assert n["backlinks_count"] >= 6
     outgoing = {o["path"] for o in n["outgoing"]}
-    assert "knowledge/Kei Truck.md" in outgoing and "maps/People.md" in outgoing
+    assert "knowledge/Kei Truck.md" in outgoing and "maps/People Hub.md" in outgoing
     assert n["unresolved"] == []
 
 
@@ -87,8 +87,27 @@ def test_unsupported_base_shows_raw_yaml(owner):
 def test_maps_list_with_member_counts(owner):
     maps = {m["name"]: m for m in owner.get("/api/maps").json()["maps"]}
     assert maps["Vehicles"]["member_count"] == 2
-    assert maps["People"]["member_count"] == 3
+    # The notes say "People" (and Sam says both "People" and "People Hub"): three members.
+    assert maps["People Hub"]["member_count"] == 3
+    assert maps["Health Hub"]["member_count"] == 2  # one note says Health, one Health Hub
+    assert "People" not in maps
     assert "Index" in maps
+
+
+def test_map_page_resolves_old_and_new_names(owner):
+    """/maps/People (old name, as the chips link), /maps/People Hub and the alias all work."""
+    for name in ("People", "People Hub", "people hub", "People map"):
+        resp = owner.get(f"/api/maps/{name}")
+        assert resp.status_code == 200, name
+        m = resp.json()
+        assert m["path"] == "maps/People Hub.md"
+        # The map's own Bases block still says link("People"); the table resolves it.
+        assert {r["title"] for r in m["table"]["rows"]} == {
+            "Alice Example",
+            "Bob Example",
+            "Sam Example",
+        }
+    assert owner.get("/api/maps/Nope Hub").status_code == 404
 
 
 def test_diary_calendar_day_and_on_this_day(owner):
@@ -134,11 +153,11 @@ def test_recent_excludes_underscore_templates_and_diary_by_default(owner):
 def test_health_reports_the_index(owner):
     h = owner.get("/api/health").json()
     assert h["index"]["built"] is True
-    assert h["index"]["notes"] == 47
+    assert h["index"]["notes"] == 48
     assert h["index"]["build_seconds"] < 5
 
 
 def test_owner_can_force_a_rebuild(owner):
     resp = owner.post("/api/admin/rebuild")
     assert resp.status_code == 200
-    assert resp.json()["index"]["notes"] == 47
+    assert resp.json()["index"]["notes"] == 48

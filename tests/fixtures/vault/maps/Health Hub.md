@@ -1,5 +1,5 @@
 ---
-title: Health
+title: Health Hub
 type: map
 categories: []
 tags:

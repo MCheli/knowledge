@@ -1,5 +1,5 @@
 ---
-title: Money
+title: Money Hub
 type: map
 categories: []
 tags:

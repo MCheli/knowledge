@@ -17,6 +17,7 @@ from pathlib import Path
 
 from app.index import set_status
 from app.index.schema import SCHEMA
+from app.vault.maps import MapNames, norm
 from app.vault.parser import ParsedNote, parse_note
 from app.vault.resolver import LinkResolver
 
@@ -114,6 +115,10 @@ def write_index(
         conn.executescript("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;")
         conn.executescript(SCHEMA)
         n_links = n_unresolved = n_obs = 0
+        names = MapNames.from_notes(n for n, _ in notes)
+        conn.executemany(
+            "INSERT INTO map_names (key, path, title, title_key) VALUES (?,?,?,?)", names.rows()
+        )
         for note, st in notes:
             conn.execute(
                 """INSERT INTO notes (path, basename, folder, title, heading, type, status,
@@ -146,23 +151,27 @@ def write_index(
                     note.front_matter_error,
                 ),
             )
-            seen_maps: set[str] = set()
-            for m in note.maps:
-                if m not in seen_maps:
-                    seen_maps.add(m)
-                    conn.execute(
-                        "INSERT INTO note_maps (path, map, via) VALUES (?,?,?)",
-                        (note.path, m, "category"),
-                    )
-            if note.type == "map" and note.title not in seen_maps:
+            # Membership is stored under the map's own title, whatever name the note used, so
+            # "People" and "People Hub" land in one row.
+            canonical = names.resolve_all(note.maps)
+            for m in canonical:
                 conn.execute(
-                    "INSERT INTO note_maps (path, map, via) VALUES (?,?,?)",
-                    (note.path, note.title, "self"),
+                    "INSERT INTO note_maps (path, map, key, via) VALUES (?,?,?,?)",
+                    (note.path, m, norm(m), "category"),
+                )
+            if note.type == "map" and norm(note.title) not in {norm(m) for m in canonical}:
+                conn.execute(
+                    "INSERT INTO note_maps (path, map, key, via) VALUES (?,?,?,?)",
+                    (note.path, note.title, norm(note.title), "self"),
                 )
             for tag in dict.fromkeys(note.tags):
                 conn.execute("INSERT INTO note_tags (path, tag) VALUES (?,?)", (note.path, tag))
             for link in note.links:
-                target = resolver.resolve(link.target_raw)
+                target = None
+                if link.kind == "category":  # [[People]] in `categories` means the People map
+                    target = names.path_for(link.target_raw)
+                if target is None:
+                    target = resolver.resolve(link.target_raw)
                 if target is None:
                     n_unresolved += 1
                 n_links += 1

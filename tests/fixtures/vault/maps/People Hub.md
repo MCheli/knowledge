@@ -1,10 +1,12 @@
 ---
-title: People
+title: People Hub
 type: map
 categories: []
 tags:
   - map
   - map/people
+aliases:
+  - People map
 updated: 2026-11-20
 source: ai-compiled
 ---
@@ -12,7 +14,8 @@ source: ai-compiled
 # People
 
 Everyone the notes know about: [[Family]] and [[Friends]] are the two circles, and
-[[Alice Example]] is the most-mentioned person.
+[[Alice Example]] is the most-mentioned person. The file was renamed from People.md in the
+restructure; notes still say `categories: ["[[People]]"]`.
 
 ## Family
 

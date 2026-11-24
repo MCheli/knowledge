@@ -21,3 +21,25 @@ export function diaryDateFromPath(path) {
   const m = DIARY_DAY.exec(path || '')
   return m ? m[3] : null
 }
+
+/**
+ * Which navigation item a route belongs to, or null for pages that are not a section (a note
+ * page is reached from anywhere, so no item lights up; Home is only Home).
+ */
+export function navSectionFor(routeName) {
+  switch (routeName) {
+    case 'home':
+    case 'search':
+    case 'explore':
+    case 'users':
+      return routeName
+    case 'maps':
+    case 'map':
+      return 'maps'
+    case 'diary':
+    case 'diary-day':
+      return 'diary'
+    default:
+      return null
+  }
+}

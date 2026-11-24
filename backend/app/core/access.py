@@ -4,6 +4,9 @@ The owner sees everything. Everyone else is default-deny: a note is visible only
 on one of its maps or on a folder prefix of its path. An API key with the `ambient` scope sees
 the owner-configured ambient scope (folders, minus notes in excluded maps). Every index query
 applies `AccessScope.sql()` so scoping is enforced in SQL, not in Python afterwards.
+
+Map names in grants and in the ambient scope are resolved against the index's `map_names` table
+(see app.vault.maps), so "Health" keeps covering the map now titled "Health Hub" and vice versa.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.db.models import Setting, User
+from app.vault.maps import MapNames, norm
 
 AMBIENT_SCOPE_KEY = "ambient_scope"
 DEFAULT_AMBIENT_SCOPE: dict[str, list[str]] = {
@@ -26,6 +30,20 @@ DEFAULT_AMBIENT_SCOPE: dict[str, list[str]] = {
 
 def normalise_folder(value: str) -> str:
     return value.strip().strip("/").replace("\\", "/")
+
+
+def _map_match(nm: str, names: tuple[str, ...]) -> tuple[str, list[Any]]:
+    """`names` (as configured) name a note_maps row aliased `nm`: through the map_names table
+    when a map note answers to the name, or directly for categories without a map note."""
+    keys = [k for k in (norm(n) for n in names) if k]
+    if not keys:
+        return "0", []
+    marks = ",".join("?" * len(keys))
+    sql = (
+        f"({nm}.key IN (SELECT mn.title_key FROM map_names mn WHERE mn.key IN ({marks})) "
+        f"OR {nm}.key IN ({marks}))"
+    )
+    return sql, [*keys, *keys]
 
 
 @dataclass(frozen=True)
@@ -53,33 +71,34 @@ class AccessScope:
                 parts.append(f"substr({alias}.path, 1, {len(prefix)}) = ?")
                 params.append(prefix)
             if self.maps:
-                marks = ",".join("?" * len(self.maps))
+                match, match_params = _map_match("nm", self.maps)
                 parts.append(
-                    f"EXISTS (SELECT 1 FROM note_maps nm WHERE nm.path = {alias}.path "
-                    f"AND nm.map IN ({marks}))"
+                    f"EXISTS (SELECT 1 FROM note_maps nm WHERE nm.path = {alias}.path AND {match})"
                 )
-                params.extend(self.maps)
+                params.extend(match_params)
             include = "(" + " OR ".join(parts) + ")"
         if self.exclude_maps:
-            marks = ",".join("?" * len(self.exclude_maps))
+            match, match_params = _map_match("nx", self.exclude_maps)
             exclude = (
-                f"NOT EXISTS (SELECT 1 FROM note_maps nx WHERE nx.path = {alias}.path "
-                f"AND nx.map IN ({marks}))"
+                f"NOT EXISTS (SELECT 1 FROM note_maps nx WHERE nx.path = {alias}.path AND {match})"
             )
-            params.extend(self.exclude_maps)
+            params.extend(match_params)
             return f"({include} AND {exclude})", params
         return include, params
 
-    def allows(self, path: str, maps: list[str]) -> bool:
-        """Python twin of sql(), for rows already in hand."""
-        if any(m in self.exclude_maps for m in maps):
+    def allows(self, path: str, maps: list[str], names: MapNames | None = None) -> bool:
+        """Python twin of sql(), for rows already in hand. `names` resolves map names the way
+        the index does; without it names compare case-insensitively as written."""
+        key = names.key if names else norm
+        note_maps = {key(m) for m in maps}
+        if note_maps & {key(m) for m in self.exclude_maps}:
             return False
         if self.all:
             return True
         for folder in self.folders:
             if path.startswith(normalise_folder(folder) + "/"):
                 return True
-        return any(m in self.maps for m in maps)
+        return bool(note_maps & {key(m) for m in self.maps})
 
     def as_dict(self) -> dict[str, Any]:
         return {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { noteRoute, routeForHref, diaryDateFromPath } from '@/lib/routes'
+import { noteRoute, routeForHref, diaryDateFromPath, navSectionFor } from '@/lib/routes'
 import { encodePath } from '@/api/notes'
 import { kindLabel, longDate, monthDay } from '@/lib/format'
 
@@ -32,6 +32,19 @@ describe('routes for vault paths', () => {
   it('encodes path segments but keeps slashes', () => {
     expect(encodePath('knowledge/Alice Example.md')).toBe('knowledge/Alice%20Example.md')
     expect(encodePath('maps/Index – B.md')).toBe('maps/Index%20%E2%80%93%20B.md')
+  })
+
+  it('lights up the sidebar section a route belongs to, and nothing on a note page', () => {
+    expect(navSectionFor('home')).toBe('home')
+    expect(navSectionFor('note')).toBeNull() // not Home: a note is reached from anywhere
+    expect(navSectionFor('map')).toBe('maps')
+    expect(navSectionFor('maps')).toBe('maps')
+    expect(navSectionFor('diary-day')).toBe('diary')
+    expect(navSectionFor('search')).toBe('search')
+    expect(navSectionFor('explore')).toBe('explore')
+    expect(navSectionFor('users')).toBe('users')
+    expect(navSectionFor('note-edit')).toBeNull()
+    expect(navSectionFor(undefined)).toBeNull()
   })
 })
 

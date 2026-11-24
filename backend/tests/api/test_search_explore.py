@@ -42,7 +42,9 @@ def test_facets(owner):
     assert types["person"] == 3 and types["map"] == 17
     assert "diary" in types  # diary days count as a type
     maps = {m["value"]: m["count"] for m in f["map"]}
-    assert maps["People"] == 3 and maps["Vehicles"] == 2
+    # Explore's map chips carry the map's title, whichever name the notes used.
+    assert maps["People Hub"] == 3 and maps["Vehicles"] == 2
+    assert maps["Health Hub"] == 2 and "People" not in maps and "Health" not in maps
     tags = {t["value"]: t["count"] for t in f["tag"]}
     assert tags["vehicle/kei-truck"] == 1
     statuses = {s["value"]: s["count"] for s in f["status"]}
@@ -56,6 +58,12 @@ def test_explore_filters(owner):
     assert r["total"] == 3
     r = owner.get("/api/explore?map=Vehicles&status=superseded").json()
     assert [i["title"] for i in r["items"]] == ["Old Hatchback"]
+    # The map filter takes any of the map's names, case-insensitively.
+    for name in ("People Hub", "People", "people", "People map"):
+        r = owner.get(f"/api/explore?map={name}").json()
+        assert r["total"] == 3, name
+        assert {i["title"] for i in r["items"]} == {"Alice Example", "Bob Example", "Sam Example"}
+    assert owner.get("/api/explore?map=Nope").json()["total"] == 0
     r = owner.get("/api/explore?tag=vehicle").json()  # hierarchical prefix
     assert {i["title"] for i in r["items"]} == {"Kei Truck", "Old Hatchback"}
     r = owner.get("/api/explore?from=2026-11-01&to=2026-11-30&include_diary=true").json()
@@ -93,6 +101,10 @@ def test_graph_contract(owner):
     assert "knowledge/Kei Truck.md" in ids and "maps/Vehicles.md" in ids
     assert "03-diary/_state.md" not in ids and "templates/knowledge.md" not in ids
     assert not any(i.startswith("03-diary/") for i in ids)
+    alice = next(n for n in g["nodes"] if n["id"] == "knowledge/Alice Example.md")
+    assert alice["maps"] == ["People Hub", "Family"]  # resolved, so Drift's map filter matches
+    sam = next(n for n in g["nodes"] if n["id"] == "knowledge/Sam Example.md")
+    assert sam["maps"] == ["People Hub", "Family"]  # "People" and "People Hub" counted once
     node = next(n for n in g["nodes"] if n["id"] == "knowledge/Kei Truck.md")
     assert set(node) == {
         "id",

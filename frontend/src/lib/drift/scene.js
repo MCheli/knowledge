@@ -12,7 +12,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 
 import { EDGE_STYLES, idOf, interestingNodes, neighbourhood } from './graphData'
 import { DriftPath, flyTarget, nearbyNodes } from './path'
-import { collectPositions, placeMissing } from './layout'
+import { boundsOf, collectPositions, fitCamera, placeMissing } from './layout'
 
 export const BACKGROUND = '#05070f'
 const FOG_COLOR = 0x070a16
@@ -340,18 +340,36 @@ export function createScene(el, options = {}) {
   const tmpColor = new THREE.Color()
   const tmpV = new THREE.Vector3()
 
+  /**
+   * Fog from the node positions themselves, so it is right before the renderer has built any
+   * object (3d-force-graph creates them on a debounced update); the rendered bbox is the
+   * fallback while the simulation is still placing nodes.
+   */
   function fitFog() {
     if (!state.nodes.length) return
-    const bbox = graph.getGraphBbox()
-    if (!bbox) return
-    const dx = bbox.x[1] - bbox.x[0]
-    const dy = bbox.y[1] - bbox.y[0]
-    const dz = bbox.z[1] - bbox.z[0]
-    const diag = Math.max(60, Math.hypot(dx, dy, dz))
+    let diag = boundsOf(state.nodes)?.diag
+    if (!diag) {
+      const bbox = graph.getGraphBbox()
+      if (!bbox) return
+      diag = Math.hypot(bbox.x[1] - bbox.x[0], bbox.y[1] - bbox.y[0], bbox.z[1] - bbox.z[0])
+    }
+    diag = Math.max(60, diag)
     state.diag = diag
     // FogExp2 factor is exp(-(density·d)²): about 60% visible at the fitted camera distance,
     // fading to deep space well behind the far side of the cloud.
     scene.fog.density = 0.55 / diag
+  }
+
+  /**
+   * Frame the placed nodes right now, from their positions. graph.zoomToFit() needs the node
+   * objects, which do not exist until the next update, so a saved layout would otherwise show
+   * its first frames from the engine's default camera distance, deep in the fog.
+   */
+  function frameNow(bounds) {
+    const fit = fitCamera(bounds, { fov: camera.fov, aspect: camera.aspect || 1 })
+    if (!fit) return false
+    graph.cameraPosition(fit.position, fit.lookAt, 0)
+    return true
   }
 
   function endPos(end) {
@@ -733,8 +751,11 @@ export function createScene(el, options = {}) {
       if (!simulate) {
         state.simulating = false
         if (state.firstFit && !state.drift) {
-          state.firstFit = false
-          graph.zoomToFit(0, 60)
+          // Every node already has a position (saved layout): camera and fog are right from
+          // the first frame instead of after the next engine stop.
+          const framed = frameNow(boundsOf(nodes))
+          state.firstFit = !framed
+          if (!framed) graph.zoomToFit(0, 60)
         }
       }
     },

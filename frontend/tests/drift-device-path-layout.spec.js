@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { detectTier, qualityFor } from '@/lib/drift/device'
 import { catmullRom, DriftPath, flyTarget, nearbyNodes, orderTour } from '@/lib/drift/path'
-import { applySavedPositions, collectPositions, placeMissing, unpinAll } from '@/lib/drift/layout'
+import {
+  applySavedPositions,
+  boundsOf,
+  collectPositions,
+  fitCamera,
+  placeMissing,
+  unpinAll,
+} from '@/lib/drift/layout'
 
 describe('render tier detection', () => {
   it('sends phones to the 2D view and desktops to the full 3D view', () => {
@@ -116,5 +123,59 @@ describe('saved layouts', () => {
     unpinAll(nodes)
     expect(nodes[0].fx).toBeUndefined()
     expect(nodes[0].x).toBe(1)
+  })
+})
+
+describe('framing a saved layout before the first frame', () => {
+  const cloud = [
+    { id: 'a', x: -100, y: 0, z: 0, r: 2 },
+    { id: 'b', x: 100, y: 0, z: 0, r: 2 },
+    { id: 'c', x: 0, y: 50, z: -30, r: 1 },
+    { id: 'd', x: 0, y: -50, z: 30, r: 1 },
+    { id: 'e' }, // unplaced: ignored
+    { id: 'f', x: NaN, y: 1, z: 1 },
+  ]
+
+  it('measures the placed nodes from their positions, padded by their radius', () => {
+    const b = boundsOf(cloud)
+    expect(b.min).toEqual({ x: -102, y: -51, z: -31 })
+    expect(b.max).toEqual({ x: 102, y: 51, z: 31 })
+    expect(b.centre).toEqual({ x: 0, y: 0, z: 0 })
+    expect(b.diag).toBeCloseTo(Math.hypot(204, 102, 62), 5)
+    expect(boundsOf([{ id: 'e' }])).toBeNull()
+    expect(boundsOf([])).toBeNull()
+  })
+
+  it('puts the camera in front of the cloud, far enough to see all of it', () => {
+    const b = boundsOf(cloud)
+    const fit = fitCamera(b, { fov: 75, aspect: 16 / 9, padding: 0 })
+    expect(fit.lookAt).toEqual(b.centre)
+    expect(fit.position.x).toBe(0)
+    expect(fit.position.y).toBe(0)
+    expect(fit.position.z).toBeGreaterThan(b.max.z)
+    // Every corner projects inside the frustum: |y| / (z-distance) <= tan(vFov/2), same for x.
+    const tanV = Math.tan((75 / 2) * (Math.PI / 180))
+    const tanH = tanV * (16 / 9)
+    for (const x of [b.min.x, b.max.x]) {
+      for (const y of [b.min.y, b.max.y]) {
+        for (const z of [b.min.z, b.max.z]) {
+          const depth = fit.position.z - z
+          expect(Math.abs(y) / depth).toBeLessThanOrEqual(tanV + 1e-9)
+          expect(Math.abs(x) / depth).toBeLessThanOrEqual(tanH + 1e-9)
+        }
+      }
+    }
+    // A narrower view or a portrait screen needs more distance; padding too.
+    expect(fitCamera(b, { fov: 40, aspect: 16 / 9 }).distance).toBeGreaterThan(fit.distance)
+    expect(fitCamera(b, { fov: 75, aspect: 9 / 16 }).distance).toBeGreaterThan(fit.distance)
+    expect(fitCamera(b, { fov: 75, aspect: 16 / 9, padding: 0.1 }).distance).toBeGreaterThan(
+      fit.distance
+    )
+    expect(fitCamera(null)).toBeNull()
+  })
+
+  it('never parks the camera inside a tiny cloud', () => {
+    const fit = fitCamera(boundsOf([{ id: 'a', x: 0, y: 0, z: 0, r: 1 }]))
+    expect(fit.distance).toBeGreaterThanOrEqual(10)
   })
 })

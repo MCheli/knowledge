@@ -19,6 +19,7 @@ import yaml
 
 from app.config import settings
 from app.core.access import Principal
+from app.vault.maps import MapNames
 from app.vault.parser import Section, parse_note, split_front_matter, wikilink_target
 
 logger = logging.getLogger("knowledge.editor")
@@ -151,7 +152,11 @@ def can_write(principal: Principal, path: str, maps: list[str] | None = None) ->
         return True
     if role != "editor":
         return False
-    return principal.scope.allows(path, maps or [])
+    from app.index.db import reader
+
+    with reader() as conn:
+        names = MapNames.load(conn)
+    return principal.scope.allows(path, maps or [], names)
 
 
 def require_write(principal: Principal, path: str, maps: list[str] | None = None) -> None:
