@@ -30,6 +30,19 @@ shutil.copytree(FIXTURE_RAW, SCRATCH_RAW)
 (SCRATCH_RAW / "notes" / "escape.md").symlink_to(SCRATCH_VAULT / "knowledge" / "Alice Example.md")
 (SCRATCH_RAW / "notes" / "outside").symlink_to(SCRATCH_VAULT, target_is_directory=True)
 (SCRATCH_RAW / "notes" / "inside.md").symlink_to(SCRATCH_RAW / "notes" / "readme.txt")
+# A way into raw/work-laptop, which the mounted work root replaces.
+(SCRATCH_RAW / "notes" / "shadow.md").symlink_to(SCRATCH_RAW / "work-laptop" / "2026-11-20.md")
+
+# The work laptop's separately mounted root (made-up lines only), with symlinks that try to
+# leave it for the main raw root and the vault.
+FIXTURE_RAW_WORK = REPO_ROOT / "tests" / "fixtures" / "raw-work"
+SCRATCH_RAW_WORK = SCRATCH_VAULT.parent / "raw-work"
+shutil.copytree(FIXTURE_RAW_WORK, SCRATCH_RAW_WORK)
+(SCRATCH_RAW_WORK / ".hidden.txt").write_text("hidden marmalade\n", encoding="utf-8")
+(SCRATCH_RAW_WORK / "to-main.txt").symlink_to(SCRATCH_RAW / "notes" / "readme.txt")
+(SCRATCH_RAW_WORK / "to-main-dir").symlink_to(SCRATCH_RAW / "notes", target_is_directory=True)
+(SCRATCH_RAW_WORK / "to-vault.md").symlink_to(SCRATCH_VAULT / "knowledge" / "Alice Example.md")
+(SCRATCH_RAW_WORK / "inside.md").symlink_to(SCRATCH_RAW_WORK / "dumps" / "summary.txt")
 
 
 def _free_port() -> int:
@@ -44,6 +57,7 @@ os.environ["KNOWLEDGE_ENV"] = "test"
 os.environ["KNOWLEDGE_VAULT_PATH"] = str(SCRATCH_VAULT)
 os.environ["KNOWLEDGE_DATA_DIR"] = _data_dir
 os.environ["KNOWLEDGE_RAW_DIR"] = str(SCRATCH_RAW)
+os.environ["KNOWLEDGE_RAW_WORK_DIR"] = str(SCRATCH_RAW_WORK)
 os.environ["KNOWLEDGE_WATCH"] = "false"
 os.environ["KNOWLEDGE_DEV_LOGIN"] = "1"
 os.environ["KNOWLEDGE_OWNER_EMAIL"] = "owner@example.com"

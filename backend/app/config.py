@@ -48,6 +48,13 @@ AMBIENT_MODES = (
 )
 
 
+def _existing_dir(value: str | None) -> Path | None:
+    if not value:
+        return None
+    path = Path(value).expanduser().resolve()
+    return path if path.is_dir() else None
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=_find_env_file(),
@@ -107,6 +114,10 @@ class Settings(BaseSettings):
     # The raw dumps folder (read-only, e.g. /raw), shown to the owner in the Raw area and never
     # indexed. Unset, or not a directory, hides the area: every /api/raw endpoint answers 404.
     RAW_DIR: str | None = None
+    # The work laptop's raw dumps (read-only, e.g. /raw-work), a separate mount because Docker
+    # can't nest one inside the read-only /raw. Shown as the top-level folder "work-laptop" of
+    # the Raw area, in place of any real work-laptop folder in RAW_DIR. Unset or missing: absent.
+    RAW_WORK_DIR: str | None = None
     # Bounds for the on-demand grep inside the Raw area.
     RAW_SEARCH_SECONDS: float = 3.0
     RAW_SEARCH_MAX_RESULTS: int = 200
@@ -132,6 +143,7 @@ class Settings(BaseSettings):
         "OWNER_EMAIL",
         "BASIC_MEMORY_URL",
         "RAW_DIR",
+        "RAW_WORK_DIR",
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
         "GOOGLE_REDIRECT_URI",
@@ -154,10 +166,12 @@ class Settings(BaseSettings):
     @property
     def raw_dir(self) -> Path | None:
         """The raw folder, resolved, or None when it is unset or missing."""
-        if not self.RAW_DIR:
-            return None
-        path = Path(self.RAW_DIR).expanduser().resolve()
-        return path if path.is_dir() else None
+        return _existing_dir(self.RAW_DIR)
+
+    @property
+    def raw_work_dir(self) -> Path | None:
+        """The work laptop's raw folder, resolved, or None when it is unset or missing."""
+        return _existing_dir(self.RAW_WORK_DIR)
 
     @property
     def allowed_origins_list(self) -> list[str]:
