@@ -23,5 +23,8 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
+    // three.js lands in one lazy chunk (~1.4 MB) that only /drift and /ambient import;
+    // scripts/check-bundle.mjs enforces that the reader entry never preloads it.
+    chunkSizeWarningLimit: 1600,
   },
 })

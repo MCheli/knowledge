@@ -115,7 +115,65 @@ All endpoints are scoped by the caller's access. Details per endpoint live in th
 - **⌘K** command palette, hover previews on desktop, tap-and-hold previews on phones, dark and
   light themes, installable on an iPhone Home Screen.
 - **Users** (owner): allowlist, roles, grants, access requests, API keys, ambient scope, index
-  rebuild. `/drift` and `/ambient` are placeholders for the 3D graph and the ambient display.
+  rebuild.
+- **Drift** (`/drift`) and **Ambient** (`/ambient`): the 3D graph, below.
+
+## Drift: the 3D graph
+
+`/drift` (signed in, scoped like every other page) shows the notes as glowing nodes floating in
+deep space: 3d-force-graph (three.js) with bloom, exponential fog, a starfield and nebulae.
+Nodes are coloured by type (`frontend/src/lib/noteTypes.js`), sized by note length or by number
+of links (log-scaled, toggle in the bottom bar), labelled near the camera and for the hubs.
+Edges are faint and coloured by kind (blue mentions, teal relations, yellow categories) with
+particles flowing in the link direction; category edges are short and strong, so maps act as
+gravity wells for their members.
+
+- Search box: type a title and the camera glides to the note. Click a node for its card
+  (summary, maps, links, open the note, fly there); hovering lights up its neighbourhood.
+- Filters: scope (`default` = knowledge + maps, `knowledge`, `all`), include diary days (off
+  by default; diary nodes are small and grey), types, map, status. Filtering never moves nodes.
+- Auto-drift (`d`): the camera floats along a smooth path between interesting notes and shows
+  preview cards for notes near the camera. Any drag or scroll hands control back.
+- Layout: the force layout runs once; the owner's **Save this layout** stores the positions
+  (`PUT /api/graph/layout`) so every visit looks the same. New notes since the save are placed
+  next to their neighbours and settled; **Re-layout** starts the simulation over.
+- Quality: `3D` (bloom, up to 64 labels, DPR ≤ 1.5), `3D lite` (no bloom, DPR 1, fewer labels),
+  `2D` (force-graph on a canvas). Phones and devices without WebGL start in `2D`; low-memory,
+  save-data and reduced-motion devices start in `3D lite`. Rendering pauses in hidden tabs.
+- Everything three.js is a lazy chunk; `npm run build:check` fails the build if the reader
+  entry ever preloads it.
+
+### Ambient display (`/ambient`)
+
+A kiosk screensaver for the ambient display: full screen, no chrome, no cursor, auto-drift
+forever, data refreshed every 30 minutes, and it keeps the last good graph through network
+errors (retrying with backoff). Authentication is an API key with the `ambient` scope in the
+URL **fragment**, which never reaches the server or its logs:
+
+```
+https://knowledge.markcheli.com/ambient#key=kn_...            # previews on
+https://knowledge.markcheli.com/ambient#key=kn_...&privacy=1  # titles only, no preview text
+```
+
+The page reads the key once, keeps it in `sessionStorage`, strips it from the address bar and
+sends it as `X-API-Key`. It calls `GET /api/me`, `GET /api/graph`, `GET /api/graph/layout` and
+`GET /api/health` only (`backend/tests/api/test_ambient_display.py` pins that list). Privacy
+mode can also be switched live from the embedding page:
+
+```js
+iframe.contentWindow.postMessage({ type: 'privacy', value: true }, 'https://knowledge.markcheli.com')
+```
+
+To embed the page in a frame, set `KNOWLEDGE_AMBIENT_FRAME_ANCESTORS` to the embedding origin
+(for example `http://127.0.0.1:8765`); every other page stays unframeable.
+
+### Performance checks
+
+`python3 scripts/make_perf_vault.py` writes a synthetic vault (700 knowledge notes, 20 maps,
+3,000 edges, 2,300 diary days; nothing real) to `tests/fixtures/perf-vault/`, gitignored. Point
+`KNOWLEDGE_VAULT_PATH` at it, then `frontend/scripts/perf-probe.mjs` drives a Chrome started
+with `--remote-debugging-port` to report frame times, draw calls and a screenshot (the header
+of the script has the commands).
 
 The index rebuilds fully on start (about 3 s for 3,000 notes) and again, debounced, whenever
 the vault changes; renames and bulk syncs therefore need no special handling.

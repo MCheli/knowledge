@@ -10,7 +10,9 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status
-    if (status === 401 && !window.location.pathname.startsWith('/login')) {
+    const path = window.location.pathname
+    // The ambient kiosk has no session; it must never be bounced to the login page.
+    if (status === 401 && !path.startsWith('/login') && !path.startsWith('/ambient')) {
       const next = encodeURIComponent(window.location.pathname + window.location.search)
       window.location.href = `/login?next=${next}`
     }
