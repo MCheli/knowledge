@@ -1,0 +1,92 @@
+"""Request/response models."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, EmailStr, Field
+
+
+class UserOut(BaseModel):
+    id: int
+    email: str
+    display_name: str | None = None
+    role: str
+    created_at: datetime | None = None
+    last_login_at: datetime | None = None
+
+
+class GrantOut(BaseModel):
+    id: int
+    kind: str
+    value: str
+
+
+class UserWithGrants(UserOut):
+    grants: list[GrantOut] = Field(default_factory=list)
+
+
+class MeOut(UserOut):
+    kind: str
+    api_key_scope: str | None = None
+    scope: dict[str, Any]
+
+
+class DevLoginRequest(BaseModel):
+    email: EmailStr
+
+
+class RoleUpdate(BaseModel):
+    role: Literal["owner", "editor", "viewer"]
+
+
+class AllowlistAdd(BaseModel):
+    email: EmailStr
+
+
+class GrantCreate(BaseModel):
+    kind: Literal["map", "folder"]
+    value: str = Field(min_length=1, max_length=255)
+
+
+class ApiKeyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    scope: Literal["ambient"] = "ambient"
+
+
+class ApiKeyOut(BaseModel):
+    id: int
+    name: str
+    scope: str
+    key_prefix: str
+    is_active: bool
+    last_used_at: datetime | None = None
+    created_at: datetime | None = None
+
+
+class ApiKeyCreated(ApiKeyOut):
+    key: str
+
+
+class AccessRequestCreate(BaseModel):
+    message: str = Field(default="", max_length=2000)
+
+
+class AccessRequestOut(BaseModel):
+    id: int
+    user_id: int
+    email: str
+    message: str
+    status: str
+    created_at: datetime | None = None
+
+
+class AmbientScope(BaseModel):
+    folders: list[str] = Field(default_factory=list)
+    maps: list[str] = Field(default_factory=list)
+    exclude_maps: list[str] = Field(default_factory=list)
+
+
+class LayoutIn(BaseModel):
+    positions: dict[str, list[float]]

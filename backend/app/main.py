@@ -15,7 +15,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import check_production_settings, settings
 from app.core.headers import SecurityHeadersMiddleware
-from app.routers import health
+from app.routers import admin, api_keys, auth, graph, health, me, notes, users
 
 logger = logging.getLogger("knowledge")
 logging.basicConfig(
@@ -38,9 +38,11 @@ async def lifespan(_app: FastAPI):
     if not settings.vault_path.is_dir():
         raise RuntimeError(f"FATAL: KNOWLEDGE_VAULT_PATH {settings.vault_path} is not a directory")
 
+    from app.db.base import init_db
     from app.index.builder import build_index
     from app.index.watcher import VaultWatcher
 
+    init_db()
     build_index(settings.vault_path, settings.data_dir)
     watcher = VaultWatcher(settings.vault_path, settings.data_dir, settings.WATCH_DEBOUNCE_MS)
     _app.state.watcher = watcher
@@ -88,6 +90,13 @@ async def _unhandled(_request: Request, exc: Exception):
 
 
 app.include_router(health.router, prefix="/api", tags=["health"])
+app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(me.router, prefix="/api", tags=["me"])
+app.include_router(users.router, prefix="/api", tags=["users"])
+app.include_router(api_keys.router, prefix="/api/api-keys", tags=["api-keys"])
+app.include_router(notes.router, prefix="/api", tags=["notes"])
+app.include_router(graph.router, prefix="/api", tags=["graph"])
+app.include_router(admin.router, prefix="/api", tags=["admin"])
 
 
 # Static frontend (production build copied to /app/static by the Dockerfile).
