@@ -57,6 +57,8 @@ itsdangerous==2.2.0
     # via -r backend/requirements.in
 joserfc==1.8.0
     # via authlib
+linkify-it-py==2.2.0
+    # via -r backend/requirements.in
 markdown-it-py==4.3.0
     # via
     #   -r backend/requirements.in

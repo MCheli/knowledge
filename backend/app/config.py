@@ -28,7 +28,11 @@ def _find_env_file() -> tuple[str, ...]:
 # Defaults that are public in this repo. Production must override them.
 DEV_JWT_SECRET = "dev-only-not-secret-change-me"
 DEV_API_KEY_PEPPER = "dev-only-api-key-pepper-change-me"
-_PLACEHOLDER_SECRETS = {DEV_JWT_SECRET, "CHANGE_ME_GENERATE_WITH_OPENSSL_RAND_HEX_32", ""}
+_PLACEHOLDER_SECRETS = {
+    DEV_JWT_SECRET,
+    "CHANGE_ME_GENERATE_WITH_OPENSSL_RAND_HEX_32",
+    "",
+}
 
 
 class Settings(BaseSettings):
