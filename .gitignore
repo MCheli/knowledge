@@ -1,0 +1,48 @@
+# Env
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+dist/
+.vite/
+*.log
+npm-debug.log*
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+
+# Local data (SQLite index + app db when running outside Docker)
+data/
+
+# Claude Code worktrees and local launch config
+.claude/
+
+# Test artifacts
+playwright-report/
+test-results/
+*.png
+# Home Screen web app icons (served from the site root)
+!frontend/public/*.png
+
+# Docker
+.docker/
