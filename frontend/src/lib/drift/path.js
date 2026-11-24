@@ -1,7 +1,7 @@
 /**
- * Camera paths for auto-drift: a closed Catmull-Rom spline through a few waypoint nodes,
- * reparameterised by arc length so the camera moves at a constant, slow speed. Pure maths; the
- * scene module feeds it node positions and reads camera positions back.
+ * Vector helpers and camera geometry for Drift: a Catmull-Rom spline (the link walk rides one),
+ * where to park the camera to look at a node, and which nodes are in front of it. Pure maths;
+ * the fly-through modes live in flight.js.
  */
 
 export function vec(x = 0, y = 0, z = 0) {
@@ -56,125 +56,6 @@ export function catmullRom(points, t) {
     x: f(p0.x, p1.x, p2.x, p3.x),
     y: f(p0.y, p1.y, p2.y, p3.y),
     z: f(p0.z, p1.z, p2.z, p3.z),
-  }
-}
-
-/** Greedy farthest-point ordering so successive waypoints are spread, then a nearest-neighbour tour. */
-export function orderTour(points, start = 0) {
-  if (points.length < 3) return points.map((_, i) => i)
-  const left = new Set(points.map((_, i) => i))
-  const order = [start]
-  left.delete(start)
-  while (left.size) {
-    const last = points[order[order.length - 1]]
-    let best = null
-    let bestD = Infinity
-    for (const i of left) {
-      const d = distance(points[i], last)
-      if (d < bestD) {
-        bestD = d
-        best = i
-      }
-    }
-    order.push(best)
-    left.delete(best)
-  }
-  return order
-}
-
-/**
- * A drift path. `waypoints` are node positions; the camera rides an offset spline (each waypoint
- * pushed `offset` units away from the graph centre with a gentle vertical wobble) and looks a
- * little ahead along the spline of the nodes themselves.
- */
-export class DriftPath {
-  /**
-   * Options: `offset` pushes each camera point that far beyond its waypoint, away from
-   * `centre` (default: the waypoints' centroid); `minRadius`/`maxRadius` clamp the camera's
-   * distance from the centre so it skims the outside of a dense cloud instead of crossing
-   * the core; `speed` is world units per second.
-   */
-  constructor(
-    waypoints,
-    {
-      offset = 34,
-      speed = 6,
-      samplesPerSegment = 40,
-      random = Math.random,
-      centre = null,
-      minRadius = 0,
-      maxRadius = Infinity,
-    } = {}
-  ) {
-    const c = centre || centroid(waypoints)
-    const order = orderTour(waypoints)
-    this.targets = order.map((i) => waypoints[i])
-    this.points = this.targets.map((p, i) => {
-      const fromCentre = sub(p, c)
-      const away = normalize(fromCentre)
-      const wobble = vec(
-        (random() - 0.5) * 0.6,
-        Math.sin(i * 1.7) * 0.35 + (random() - 0.5) * 0.3,
-        (random() - 0.5) * 0.6
-      )
-      const dir = normalize(add(length(fromCentre) ? away : vec(0, 0, 1), wobble))
-      const r = Math.min(maxRadius, Math.max(minRadius, length(fromCentre) + offset))
-      return add(c, scale(dir, r))
-    })
-    this.speed = speed // world units per second
-    this._table = this._arcLengthTable(samplesPerSegment)
-    this.total = this._table[this._table.length - 1].s
-  }
-
-  _arcLengthTable(samples) {
-    const n = this.points.length
-    const table = [{ t: 0, s: 0 }]
-    let prev = catmullRom(this.points, 0)
-    let s = 0
-    const steps = Math.max(1, n * samples)
-    for (let k = 1; k <= steps; k++) {
-      const t = (k / steps) * n
-      const p = catmullRom(this.points, t)
-      s += distance(prev, p)
-      table.push({ t, s })
-      prev = p
-    }
-    return table
-  }
-
-  /** Spline parameter for an arc length (binary search in the table). */
-  paramAt(s) {
-    const table = this._table
-    const total = this.total || 1
-    const target = ((s % total) + total) % total
-    let lo = 0
-    let hi = table.length - 1
-    while (lo < hi - 1) {
-      const mid = (lo + hi) >> 1
-      if (table[mid].s <= target) lo = mid
-      else hi = mid
-    }
-    const a = table[lo]
-    const b = table[hi]
-    const f = b.s === a.s ? 0 : (target - a.s) / (b.s - a.s)
-    return a.t + (b.t - a.t) * f
-  }
-
-  /** Camera position and look target after `elapsed` seconds. */
-  at(elapsed) {
-    const n = this.points.length
-    if (!n) return { position: vec(), lookAt: vec(), progress: 0 }
-    const s = elapsed * this.speed
-    const t = this.paramAt(s)
-    const position = catmullRom(this.points, t)
-    const ahead = catmullRom(this.targets, t + 0.35)
-    const near = catmullRom(this.targets, t)
-    return { position, lookAt: lerp(near, ahead, 0.5), progress: (s % this.total) / this.total }
-  }
-
-  /** Seconds for one full loop. */
-  get duration() {
-    return this.total / this.speed
   }
 }
 

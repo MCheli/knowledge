@@ -6,6 +6,7 @@
 import ForceGraph from 'force-graph'
 
 import { EDGE_STYLES, idOf, neighbourhood } from './graphData'
+import { createCloudTracker, createFlightRig, isMode, STILL } from './flight'
 import { collectPositions } from './layout'
 
 export const FLAT_BACKGROUND = 'rgba(0,0,0,0)'
@@ -159,6 +160,79 @@ export function createFlatScene(el, options = {}) {
     return sorted[Math.min(sorted.length - 1, quality.labels)] ?? 0
   }
 
+  // --- flight: the same modes as 3D, shown as a pan to where the camera looks and a zoom from
+  // how close it is. Runs on its own animation frame only while a mode is flying.
+  const byId = () => new Map(state.nodes.map((n) => [n.id, n]))
+  let idIndex = new Map()
+  const tracker = createCloudTracker(
+    () => ({ nodes: state.nodes, adjacency: state.adjacency, byId: idIndex }),
+    { flat: true }
+  )
+  const rig = createFlightRig(tracker.ctx)
+  const view = { w: el.clientWidth || 800, h: el.clientHeight || 600, zoom: null }
+  let raf = 0
+  let lastFrame = 0
+
+  function flatPose() {
+    const c = graph.centerAt() || { x: 0, y: 0 }
+    const k = graph.zoom() || 1
+    // A notional camera "above" the view: the closer it is, the more zoomed in.
+    const fit = Math.min(view.w, view.h) / (2 * tracker.ctx.radius * 1.15)
+    const dist = (tracker.ctx.radius * 1.3 * fit) / k
+    return { position: { x: c.x, y: c.y, z: dist }, lookAt: { x: c.x, y: c.y, z: 0 } }
+  }
+
+  function frame(now) {
+    raf = 0
+    if (!rig.active) return
+    const dt = Math.min(0.1, (now - (lastFrame || now)) / 1000)
+    lastFrame = now
+    tracker.update(dt)
+    const p = rig.step(dt)
+    if (p) {
+      const r = tracker.ctx.radius
+      const fit = Math.min(view.w, view.h) / (2 * r * 1.15)
+      const near = Math.hypot(
+        p.position.x - p.lookAt.x,
+        p.position.y - p.lookAt.y,
+        p.position.z - p.lookAt.z
+      )
+      const want = fit * Math.min(5, Math.max(0.6, (r * 1.3) / Math.max(1, near)))
+      // Zoom eases in log space so zooming in and out feel the same.
+      view.zoom = view.zoom ?? graph.zoom()
+      view.zoom = Math.exp(
+        Math.log(view.zoom) + (Math.log(want) - Math.log(view.zoom)) * (1 - Math.exp(-dt / 1.2))
+      )
+      graph.centerAt(p.lookAt.x, p.lookAt.y)
+      graph.zoom(view.zoom)
+    }
+    raf = requestAnimationFrame(frame)
+  }
+
+  function startFlight(mode, { baseSpeed } = {}) {
+    if (!isMode(mode) || mode === STILL) {
+      stopFlight()
+      return false
+    }
+    if (state.nodes.filter((n) => n.x != null).length < 2) return false
+    idIndex = byId()
+    if (baseSpeed) tracker.setBaseSpeed(baseSpeed)
+    if (!rig.active) {
+      tracker.reset()
+      view.zoom = null
+    }
+    const started = rig.begin(mode, flatPose())
+    lastFrame = 0
+    if (!raf) raf = requestAnimationFrame(frame)
+    return started
+  }
+
+  function stopFlight() {
+    rig.stop()
+    if (raf) cancelAnimationFrame(raf)
+    raf = 0
+  }
+
   return {
     graph,
     setData({ nodes, links }, { simulate = true, adjacency } = {}) {
@@ -193,23 +267,28 @@ export function createFlatScene(el, options = {}) {
     },
     flyTo(node, ms = 900) {
       if (!node || node.x == null) return
+      stopFlight()
       graph.centerAt(node.x, node.y, ms)
       graph.zoom(Math.max(graph.zoom(), 3), ms)
     },
-    startDrift: () => false,
-    stopDrift: () => {},
-    isDrifting: () => false,
+    startFlight,
+    stopFlight,
+    isDrifting: () => rig.active,
+    flightMode: () => rig.mode,
     isSimulating: () => !state.settled,
     nearby: () => [],
     positions: () => collectPositions(state.nodes),
     zoomToFit: (ms = 800) => graph.zoomToFit(ms, 30),
     resize(w, h) {
+      view.w = w
+      view.h = h
       graph.width(w).height(h)
     },
     pause: () => graph.pauseAnimation(),
     resume: () => graph.resumeAnimation(),
     frameStats: () => ({}),
     dispose() {
+      stopFlight()
       graph._destructor()
     },
   }

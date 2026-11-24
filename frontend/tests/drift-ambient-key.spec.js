@@ -27,18 +27,40 @@ describe('fragment parsing', () => {
       key: KEY,
       privacy: true,
       hasPrivacyParam: true,
+      mode: null,
     })
     expect(parseFragment(`key=${KEY}`)).toEqual({
       key: KEY,
       privacy: false,
       hasPrivacyParam: false,
+      mode: null,
     })
     expect(parseFragment(`#privacy=true`)).toEqual({
       key: null,
       privacy: true,
       hasPrivacyParam: true,
+      mode: null,
     })
-    expect(parseFragment('')).toEqual({ key: null, privacy: false, hasPrivacyParam: false })
+    expect(parseFragment('')).toEqual({
+      key: null,
+      privacy: false,
+      hasPrivacyParam: false,
+      mode: null,
+    })
+  })
+
+  it('reads the flight mode next to the key and privacy params', () => {
+    expect(parseFragment(`#key=${KEY}&privacy=1&mode=wander`)).toMatchObject({
+      key: KEY,
+      privacy: true,
+      mode: 'wander',
+    })
+    expect(parseFragment('#mode=Hub-Hop').mode).toBe('hubhop')
+    expect(parseFragment('#mode=still').mode).toBe('still')
+    expect(parseFragment('#mode=warp-speed').mode).toBeNull()
+    expect(parseFragment('#mode=').mode).toBeNull()
+    // The mode survives the key being stripped from the address bar.
+    expect(stripKey(`#key=${KEY}&mode=orbit`)).toBe('#mode=orbit')
   })
 
   it('rejects things that are not kn_ keys', () => {
@@ -58,7 +80,11 @@ describe('resolveAmbientSession', () => {
   it('stores a fragment key and asks for the address bar to be cleaned', () => {
     const storage = memoryStorage()
     const s = resolveAmbientSession(`#key=${KEY}&privacy=1`, storage)
-    expect(s).toEqual({ key: KEY, privacy: true, cleanedHash: '#privacy=1' })
+    expect(s).toEqual({ key: KEY, privacy: true, mode: null, cleanedHash: '#privacy=1' })
+    expect(resolveAmbientSession(`#key=${KEY}&mode=comet`, storage)).toMatchObject({
+      mode: 'comet',
+      cleanedHash: '#mode=comet',
+    })
     expect(storage.data[STORAGE_KEY]).toBe(KEY)
   })
 
@@ -67,6 +93,7 @@ describe('resolveAmbientSession', () => {
     expect(resolveAmbientSession('', storage)).toEqual({
       key: KEY,
       privacy: false,
+      mode: null,
       cleanedHash: null,
     })
     expect(resolveAmbientSession('#privacy=1', storage).privacy).toBe(true)

@@ -1,10 +1,11 @@
 <script setup>
 /**
- * The ambient kiosk slide: /ambient#key=kn_…[&privacy=1]
+ * The ambient kiosk slide: /ambient#key=kn_…[&privacy=1][&mode=wander]
  *
  * Full screen, no chrome, no cursor. The API key comes from the URL fragment (never the path or
- * query), is kept in sessionStorage and sent as X-API-Key. The camera drifts forever; preview
- * cards appear for notes near the camera unless privacy mode is on, which the fragment or a
+ * query), is kept in sessionStorage and sent as X-API-Key. The camera flies forever in one mode:
+ * the fragment's `mode`, else the server's KNOWLEDGE_AMBIENT_MODE (from /api/me), else Wander;
+ * preview cards appear for notes near the camera unless privacy mode is on, which the fragment or a
  * window.postMessage({ type: 'privacy', value: true|false }) controls. Data refreshes every 30
  * minutes and the page keeps the last good graph through network trouble.
  */
@@ -13,10 +14,12 @@ import { ambientClient } from '@/api/graph'
 import { useDriftGraph } from '@/composables/useDriftGraph'
 import { createPrivacySwitch, parseFragment, resolveAmbientSession } from '@/lib/drift/ambientKey'
 import { detectTier, qualityFor, readEnvironment } from '@/lib/drift/device'
+import { DEFAULT_MODE, resolveAmbientMode, STILL } from '@/lib/drift/flight'
 import PreviewCards from '@/components/drift/PreviewCards.vue'
 import '@/assets/drift.css'
 
 const REFRESH_MS = 30 * 60 * 1000
+const AMBIENT_SPEED = 4.2 // a touch calmer than /drift
 const RETRY_STEPS_MS = [5000, 10000, 30000, 60000, 120000]
 
 const container = ref(null)
@@ -29,6 +32,7 @@ const started = ref(false)
 let client = null
 let data = null
 let tier = 'full'
+let mode = DEFAULT_MODE
 let previewTimer = 0
 let refreshTimer = 0
 let retryTimer = 0
@@ -43,7 +47,30 @@ function hasAllPositions() {
 
 function beginDrift() {
   if (!scene.value || started.value) return
-  if (scene.value.startDrift({ speed: 4.2, offset: 38 })) started.value = true
+  if (mode === STILL) {
+    started.value = true // nothing moves; the first zoom-to-fit view stays
+    return
+  }
+  if (scene.value.startFlight(mode, { baseSpeed: AMBIENT_SPEED })) started.value = true
+}
+
+/** Switch modes live (a hash change); the camera crossfades onto the new path. */
+function setMode(next) {
+  if (!next || next === mode) return
+  mode = next
+  if (!scene.value || !started.value) return
+  if (mode === STILL) scene.value.stopFlight()
+  else scene.value.startFlight(mode, { baseSpeed: AMBIENT_SPEED })
+}
+
+/** The server's default (KNOWLEDGE_AMBIENT_MODE), read from /api/me; best effort. */
+async function serverMode() {
+  try {
+    const { data: me } = await client.me()
+    return me?.ambient_mode || null
+  } catch {
+    return null
+  }
 }
 
 function pushData({ simulate }) {
@@ -97,6 +124,7 @@ function onMessage(event) {
 function onHashChange() {
   const parsed = parseFragment(window.location.hash)
   if (parsed.hasPrivacyParam) privacySwitch.set(parsed.privacy)
+  if (parsed.mode) setMode(parsed.mode)
 }
 function onVisibility() {
   if (!scene.value) return
@@ -128,6 +156,7 @@ onMounted(async () => {
     return
   }
   client = ambientClient(session.key)
+  mode = resolveAmbientMode(session.mode, session.mode ? null : await serverMode())
   data = useDriftGraph({
     fetchGraph: (params) => client.graph(params),
     fetchLayout: (scope) => client.layout(scope),
@@ -184,7 +213,8 @@ onBeforeUnmount(() => {
         <p class="mt-2">
           Open this page with an ambient API key in the URL fragment:
           <code class="text-[#5eead4]">/ambient#key=kn_…</code> (add
-          <code class="text-[#5eead4]">&amp;privacy=1</code> to hide preview text).
+          <code class="text-[#5eead4]">&amp;privacy=1</code> to hide preview text,
+          <code class="text-[#5eead4]">&amp;mode=orbit</code> to pick the flight).
         </p>
       </div>
     </div>

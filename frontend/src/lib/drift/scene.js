@@ -2,7 +2,7 @@
  * The 3D scene: 3d-force-graph (three.js) with a starfield and nebulae, exponential fog, bloom,
  * one LineSegments object for every edge, one Points object for the flowing direction particles,
  * a pool of camera-facing labels for the nearest and largest nodes, hover/selection highlighting
- * and the auto-drift camera. Everything heavy lives here so the rest of the app never loads it.
+ * and the fly-through camera. Everything heavy lives here so the rest of the app never loads it.
  */
 import ForceGraph3D from '3d-force-graph'
 import * as THREE from 'three'
@@ -10,8 +10,9 @@ import SpriteText from 'three-spritetext'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 
-import { EDGE_STYLES, idOf, interestingNodes, neighbourhood } from './graphData'
-import { DriftPath, flyTarget, nearbyNodes } from './path'
+import { EDGE_STYLES, idOf, neighbourhood } from './graphData'
+import { createCloudTracker, createFlightRig, isMode, STILL } from './flight'
+import { flyTarget, nearbyNodes } from './path'
 import { boundsOf, collectPositions, fitCamera, placeMissing } from './layout'
 
 export const BACKGROUND = '#05070f'
@@ -129,7 +130,6 @@ export function createScene(el, options = {}) {
     onNodeHover = () => {},
     onBackgroundClick = () => {},
     onEngineStop = () => {},
-    onDriftLoop = () => {},
   } = options
 
   const state = {
@@ -144,7 +144,6 @@ export function createScene(el, options = {}) {
     settled: false,
     firstFit: true,
     simulating: false,
-    drift: null,
     labelTimer: 0,
     time: 0,
   }
@@ -198,13 +197,12 @@ export function createScene(el, options = {}) {
       if (!state.settled) {
         state.settled = true
         fitFog()
-        if (state.firstFit && !state.drift) {
+        if (state.firstFit && !rig.active) {
           state.firstFit = false
           graph.zoomToFit(1800, 60)
         }
       }
-      // A drift started while the layout was still moving: re-plan on the settled positions.
-      if (state.drift) retargetDrift(4000)
+      // A flight started while the layout was still moving follows the cloud as it settles.
       onEngineStop()
     })
     .onEngineTick(() => {
@@ -597,100 +595,56 @@ export function createScene(el, options = {}) {
     }
   }
 
-  // --- drift -----------------------------------------------------------------------------------
-  function buildDriftPath(fromCamera) {
-    const placed = state.nodes.filter((n) => n.x != null)
-    if (placed.length < 2) return null
-    const picks = interestingNodes(placed, Math.min(10, placed.length))
-    // Start with the waypoint nearest to the camera so the hand-over is short.
-    picks.sort(
-      (a, b) =>
-        fromCamera.distanceTo(tmpV.set(a.x, a.y, a.z)) -
-        fromCamera.distanceTo(tmpV.set(b.x, b.y, b.z))
-    )
-    const points = picks.map((n) => ({ x: n.x, y: n.y, z: n.z }))
-    const diag = state.diag || 300
-    const bbox = graph.getGraphBbox()
-    const centre = bbox
-      ? {
-          x: (bbox.x[0] + bbox.x[1]) / 2,
-          y: (bbox.y[0] + bbox.y[1]) / 2,
-          z: (bbox.z[0] + bbox.z[1]) / 2,
-        }
-      : null
-    return new DriftPath(points, {
-      offset: state.driftOffset,
-      speed: state.driftSpeed,
-      centre,
-      minRadius: diag * 0.42,
-      maxRadius: diag * 0.68,
-    })
+  // --- flight (the fly-through modes in flight.js) ---------------------------------------------
+  const tracker = createCloudTracker(() => ({
+    nodes: state.nodes,
+    adjacency: state.adjacency,
+    byId: state.byId,
+  }))
+  const rig = createFlightRig(tracker.ctx)
+
+  function cameraPose() {
+    const look = controls
+      ? controls.target
+      : camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(100).add(camera.position)
+    return {
+      position: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+      lookAt: { x: look.x, y: look.y, z: look.z },
+    }
   }
 
-  function startDrift({ speed = 5, offset } = {}) {
-    // Float past the clusters rather than through them: the offset grows with the graph.
-    const diag = state.diag || 300
-    state.driftSpeed = speed
-    state.driftOffset = offset ?? Math.min(120, Math.max(40, diag * 0.12))
-    const path = buildDriftPath(camera.position)
-    if (!path) return false
-    state.drift = {
-      path,
-      t0: state.time,
-      from: camera.position.clone(),
-      fromLook: controls ? controls.target.clone() : new THREE.Vector3(),
-      blendMs: 3500,
-      lastProgress: 0,
+  /** Start `mode` (or switch to it, crossfading) from wherever the camera is now. */
+  function startFlight(mode, { baseSpeed } = {}) {
+    if (!isMode(mode) || mode === STILL) {
+      stopFlight()
+      return false
     }
+    if (state.nodes.filter((n) => n.x != null).length < 2) return false
+    if (baseSpeed) tracker.setBaseSpeed(baseSpeed)
+    if (!rig.active) tracker.reset()
+    const started = rig.begin(mode, cameraPose())
     if (controls) controls.enabled = false
-    return true
+    return started
   }
 
-  /** Replace the current path with a fresh one and glide onto it. */
-  function retargetDrift(blendMs = 4000) {
-    const next = buildDriftPath(camera.position)
-    if (!next) return false
-    state.drift = {
-      path: next,
-      t0: state.time,
-      from: camera.position.clone(),
-      fromLook: controls ? controls.target.clone() : new THREE.Vector3(),
-      blendMs,
-      lastProgress: 0,
-    }
-    return true
-  }
-
-  function stopDrift() {
-    if (!state.drift) return
-    state.drift = null
+  function stopFlight() {
+    if (!rig.active) return
+    rig.stop()
     if (controls && interactive) {
       controls.enabled = true
       controls.update()
     }
   }
 
-  function updateDrift() {
-    const d = state.drift
-    if (!d) return
-    const elapsed = (state.time - d.t0) / 1000
-    const { position, lookAt, progress } = d.path.at(elapsed)
-    if (progress < d.lastProgress - 0.5) {
-      // Loop finished: pick a fresh set of waypoints and glide onto the new path.
-      if (retargetDrift(4000)) {
-        onDriftLoop()
-        return updateDrift()
-      }
-    }
-    d.lastProgress = progress
-    const k = Math.min(1, (state.time - d.t0) / d.blendMs)
-    const ease = k * k * (3 - 2 * k)
-    const pos = tmpV.set(position.x, position.y, position.z)
-    camera.position.copy(d.from).lerp(pos, ease)
-    const look = new THREE.Vector3(lookAt.x, lookAt.y, lookAt.z)
-    const target = d.fromLook.clone().lerp(look, ease)
-    if (controls) controls.target.copy(target)
-    camera.lookAt(target)
+  function updateFlight(dt) {
+    if (!rig.active) return
+    tracker.update(dt)
+    const p = rig.step(dt)
+    if (!p) return
+    camera.position.set(p.position.x, p.position.y, p.position.z)
+    tmpV.set(p.lookAt.x, p.lookAt.y, p.lookAt.z)
+    if (controls) controls.target.copy(tmpV)
+    camera.lookAt(tmpV)
     camera.updateMatrixWorld()
   }
 
@@ -704,7 +658,7 @@ export function createScene(el, options = {}) {
     const dt = Math.min(0.1, (now - lastFrame) / 1000)
     lastFrame = now
     state.time = now
-    updateDrift()
+    updateFlight(dt)
     updateLinkPositions()
     updateFlow(dt)
     updateNearFade()
@@ -750,7 +704,7 @@ export function createScene(el, options = {}) {
       fitFog()
       if (!simulate) {
         state.simulating = false
-        if (state.firstFit && !state.drift) {
+        if (state.firstFit && !rig.active) {
           // Every node already has a position (saved layout): camera and fog are right from
           // the first frame instead of after the next engine stop.
           const framed = frameNow(boundsOf(nodes))
@@ -787,13 +741,14 @@ export function createScene(el, options = {}) {
       if (!node || node.x == null) return
       const d = dist ?? Math.max(18, 14 + node.r * 6)
       const target = flyTarget(node, camera.position, d)
-      stopDrift()
+      stopFlight()
       graph.cameraPosition(target, { x: node.x, y: node.y, z: node.z }, ms)
     },
 
-    startDrift,
-    stopDrift,
-    isDrifting: () => !!state.drift,
+    startFlight,
+    stopFlight,
+    isDrifting: () => rig.active,
+    flightMode: () => rig.mode,
     isSimulating: () => state.simulating,
 
     nearby(opts = {}) {
