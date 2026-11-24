@@ -1,4 +1,4 @@
-"""The Raw area: owner only, read-only, never work-laptop, never outside the root, never indexed.
+"""The Raw area: owner only, read-only, never outside the root, never indexed.
 
 The fixture raw folder (tests/fixtures/raw, copied to a scratch dir by tests/conftest.py) holds
 made-up transcript lines only.
@@ -23,10 +23,14 @@ RAW_REQUESTS = [
     ("/api/raw/transcripts/calendar", {}),
     ("/api/raw/transcripts/2026-11-20", {}),
     ("/api/raw/search", {"q": "kettle"}),
+    ("/api/raw/list", {"path": "work-laptop"}),
+    ("/api/raw/file", {"path": "work-laptop/2026-11-20.md"}),
+    ("/api/raw/download", {"path": "work-laptop/2026-11-20.md"}),
+    ("/api/raw/search", {"q": "lanternfish", "path": "work-laptop"}),
     ("/api/raw/search", {"q": ""}),  # bad parameters must not answer 422 to a stranger
 ]
 MARKER = "quokkafeather"  # appears in raw fixtures only, never in the vault
-WORK_MARKER = "zebracorn"  # appears only inside work-laptop folders
+WORK_MARKER = "lanternfish"  # appears only in the made-up work-laptop fixture
 
 
 def assert_all_hidden(client: TestClient) -> None:
@@ -128,36 +132,29 @@ def test_there_are_no_write_endpoints(owner):
 # --- work-laptop ------------------------------------------------------------------
 
 
-def test_work_laptop_is_never_listed_or_served(owner):
-    root = owner.get("/api/raw/list").json()
-    names = {e["name"].lower() for e in root["entries"]}
-    assert "work-laptop" not in names
-    assert {"house-transcripts", "notes", "archive"} <= names
-    archive = owner.get("/api/raw/list", params={"path": "archive"}).json()
-    assert archive["entries"] == []  # only Work-Laptop lives there
-    for path in (
-        "work-laptop",
-        "work-laptop/2026-11-20.md",
-        "WORK-LAPTOP/2026-11-20.md",
-        "Work-Laptop",
-        "archive/Work-Laptop/summary.md",
-        "archive/work-laptop/summary.md",
-        "notes/sneaky",  # a symlink into work-laptop
-        "notes/sneaky/2026-11-20.md",
-        "notes/../work-laptop/2026-11-20.md",
-    ):
-        for url in ("/api/raw/list", "/api/raw/file", "/api/raw/download"):
-            resp = owner.get(url, params={"path": path})
-            assert resp.status_code == 404, (url, path)
-            assert WORK_MARKER not in resp.text
-    for within in ("", "work-laptop", "archive", "notes"):
-        resp = owner.get("/api/raw/search", params={"q": WORK_MARKER, "path": within})
-        if resp.status_code == 200:
-            assert resp.json()["results"] == []
-        else:
-            assert resp.status_code == 404
-    hits = owner.get("/api/raw/search", params={"q": MARKER}).json()["results"]
-    assert hits and not any(WORK_MARKER in h["text"] or "laptop" in h["path"].lower() for h in hits)
+def test_work_laptop_is_served_to_the_owner_like_any_folder(owner):
+    names = {e["name"] for e in owner.get("/api/raw/list").json()["entries"]}
+    assert {"house-transcripts", "notes", "work-laptop"} <= names
+    listing = owner.get("/api/raw/list", params={"path": "work-laptop"}).json()
+    assert [e["name"] for e in listing["entries"]] == ["2026-11-20.md"]
+    data = owner.get("/api/raw/file", params={"path": "work-laptop/2026-11-20.md"}).json()
+    assert WORK_MARKER in data["content"]
+    resp = owner.get("/api/raw/download", params={"path": "work-laptop/2026-11-20.md"})
+    assert resp.status_code == 200 and WORK_MARKER in resp.text
+    hits = owner.get("/api/raw/search", params={"q": WORK_MARKER}).json()["results"]
+    assert [h["path"] for h in hits] == ["work-laptop/2026-11-20.md"]
+
+
+def test_work_laptop_is_404_for_everyone_else(server, owner, viewer, ambient_key, anon):
+    """The work-laptop requests are part of RAW_REQUESTS; spell them out once more here."""
+    grant(owner, viewer.user_id, "folder", "knowledge")
+    keyed = TestClient(app, headers={"X-API-Key": ambient_key})
+    for client in (viewer, keyed, anon, login(server, EDITOR)):
+        for url, params in RAW_REQUESTS:
+            if "work-laptop" in params.get("path", ""):
+                resp = client.get(url, params=params)
+                assert resp.status_code == 404, (url, params)
+                assert WORK_MARKER not in resp.text
 
 
 # --- path safety ------------------------------------------------------------------

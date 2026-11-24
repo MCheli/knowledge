@@ -81,7 +81,7 @@ All variables use the `KNOWLEDGE_` prefix; see `.env.example`.
 | `KNOWLEDGE_ALLOWED_ORIGINS` | CORS origins, comma-separated. |
 | `KNOWLEDGE_WATCH` | `false` disables the file watcher (tests). |
 | `KNOWLEDGE_AMBIENT_FRAME_ANCESTORS` | Origins allowed to embed `/ambient` in a frame (the ambient display kiosk), comma-separated. Empty keeps every page unframeable. |
-| `KNOWLEDGE_RAW_DIR` | The raw dumps folder, mounted read-only (e.g. `/raw`). The owner's session sees it in the Raw area (`/raw`: folder browser, file viewer, house-transcript calendar, on-demand grep); everyone else, and every API key, gets 404. It is never indexed, and any path segment named `work-laptop` (any case) is refused. Unset or missing hides the area. |
+| `KNOWLEDGE_RAW_DIR` | The raw dumps folder, mounted read-only (e.g. `/raw`). The owner's session sees it in the Raw area (`/raw`: folder browser, file viewer, house-transcript calendar, on-demand grep); everyone else, and every API key, gets 404. It is never indexed. Unset or missing hides the area. |
 
 ## Access model
 
