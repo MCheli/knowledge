@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
@@ -8,6 +8,12 @@ import { navSectionFor } from '@/lib/routes'
 const route = useRoute()
 const auth = useAuthStore()
 const theme = useThemeStore()
+// The phone top bar's ••• menu: Users, Sign out and (owner only) a quiet Raw files link.
+const menuOpen = ref(false)
+watch(
+  () => route.fullPath,
+  () => (menuOpen.value = false)
+)
 
 const items = computed(() => {
   const base = [
@@ -103,6 +109,14 @@ const icons = {
         >
           Request edit access
         </RouterLink>
+        <RouterLink
+          v-if="auth.canSeeRaw"
+          :to="{ name: 'raw' }"
+          class="btn-ghost justify-start px-2 text-xs muted"
+          data-action="raw-files"
+        >
+          Raw files
+        </RouterLink>
         <button class="btn-ghost justify-start px-2 text-xs" type="button" @click="theme.toggle()">
           {{ theme.isDark ? 'Light theme' : 'Dark theme' }}
         </button>
@@ -137,22 +151,57 @@ const icons = {
             data-action="new-note"
             >+ New</RouterLink
           >
-          <RouterLink v-if="auth.isOwner" to="/users" class="btn-ghost px-2 py-1 text-xs"
-            >Users</RouterLink
-          >
           <RouterLink
-            v-else-if="!auth.canEdit"
+            v-if="!auth.isOwner && !auth.canEdit"
             to="/request-access"
             class="btn-ghost px-2 py-1 text-xs"
             >Access</RouterLink
           >
-          <button
-            class="btn-ghost px-2 py-1 text-xs"
-            type="button"
-            @click="auth.logout().then(() => $router.push('/login'))"
-          >
-            Sign out
-          </button>
+          <div class="relative">
+            <button
+              class="btn-ghost px-2 py-1 text-xs"
+              type="button"
+              aria-label="More"
+              aria-haspopup="menu"
+              :aria-expanded="menuOpen"
+              data-action="phone-menu"
+              @click="menuOpen = !menuOpen"
+            >
+              •••
+            </button>
+            <template v-if="menuOpen">
+              <div class="fixed inset-0 z-30" aria-hidden="true" @click="menuOpen = false" />
+              <div
+                role="menu"
+                class="absolute right-0 z-40 mt-1 flex w-44 flex-col rounded-lg border border-paper-200 bg-white p-1 text-sm shadow-lg dark:border-ink-700 dark:bg-ink-800"
+              >
+                <div class="truncate px-3 py-1.5 text-xs muted">{{ auth.user?.email }}</div>
+                <RouterLink
+                  v-if="auth.isOwner"
+                  to="/users"
+                  role="menuitem"
+                  class="btn-ghost justify-start px-3 py-1.5 text-sm"
+                  >Users</RouterLink
+                >
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="btn-ghost justify-start px-3 py-1.5 text-sm"
+                  @click="auth.logout().then(() => $router.push('/login'))"
+                >
+                  Sign out
+                </button>
+                <RouterLink
+                  v-if="auth.canSeeRaw"
+                  :to="{ name: 'raw' }"
+                  role="menuitem"
+                  class="btn-ghost mt-1 justify-start border-t border-paper-200 px-3 py-1.5 text-xs muted dark:border-ink-700"
+                  data-action="raw-files"
+                  >Raw files</RouterLink
+                >
+              </div>
+            </template>
+          </div>
         </div>
       </div>
       <slot />

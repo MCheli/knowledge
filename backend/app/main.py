@@ -15,7 +15,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import check_production_settings, settings
 from app.core.headers import SecurityHeadersMiddleware
-from app.routers import admin, api_keys, auth, editor, graph, health, me, notes, users
+from app.routers import admin, api_keys, auth, editor, graph, health, me, notes, raw, users
 
 logger = logging.getLogger("knowledge")
 logging.basicConfig(
@@ -99,6 +99,8 @@ app.include_router(editor.router, prefix="/api", tags=["editor"])
 app.include_router(notes.router, prefix="/api", tags=["notes"])
 app.include_router(graph.router, prefix="/api", tags=["graph"])
 app.include_router(admin.router, prefix="/api", tags=["admin"])
+# Owner-only, read-only, never indexed; hidden from the schema like it is from everyone else.
+app.include_router(raw.router, prefix="/api", tags=["raw"], include_in_schema=False)
 
 
 # Static frontend (production build copied to /app/static by the Dockerfile).

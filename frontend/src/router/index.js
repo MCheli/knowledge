@@ -55,6 +55,32 @@ export const routes = [
     component: () => import('@/views/UsersView.vue'),
     meta: { owner: true },
   },
+  // Raw files: owner only, and only when the server has the raw folder mounted.
+  {
+    path: '/raw',
+    name: 'raw',
+    component: () => import('@/views/RawView.vue'),
+    meta: { owner: true, raw: true },
+  },
+  {
+    path: '/raw/file',
+    name: 'raw-file',
+    component: () => import('@/views/RawFileView.vue'),
+    meta: { owner: true, raw: true },
+  },
+  {
+    path: '/raw/transcripts',
+    name: 'raw-transcripts',
+    component: () => import('@/views/RawTranscriptsView.vue'),
+    meta: { owner: true, raw: true },
+  },
+  {
+    path: '/raw/transcripts/:date(\\d{4}-\\d{2}-\\d{2})',
+    name: 'raw-transcript-day',
+    component: () => import('@/views/RawTranscriptDayView.vue'),
+    props: true,
+    meta: { owner: true, raw: true },
+  },
   // Drift: the 3D graph (signed in) and the ambient kiosk slide (API key in the URL fragment).
   // Both load the 3D code lazily so the reader pages stay light.
   {
@@ -82,6 +108,7 @@ export function installGuards(router) {
     if (!auth.user) return { name: 'login', query: { next: to.fullPath } }
     if (to.meta.owner && !auth.isOwner) return { name: 'home' }
     if (to.meta.editor && !auth.canEdit) return { name: 'home' }
+    if (to.meta.raw && !auth.canSeeRaw) return { name: 'home' }
     return true
   })
 }

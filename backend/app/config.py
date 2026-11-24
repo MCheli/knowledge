@@ -91,6 +91,13 @@ class Settings(BaseSettings):
     # before reindexing (its writes are accepted first and written to disk shortly after).
     SAVE_SETTLE_SECONDS: float = 5.0
 
+    # The raw dumps folder (read-only, e.g. /raw), shown to the owner in the Raw area and never
+    # indexed. Unset, or not a directory, hides the area: every /api/raw endpoint answers 404.
+    RAW_DIR: str | None = None
+    # Bounds for the on-demand grep inside the Raw area.
+    RAW_SEARCH_SECONDS: float = 3.0
+    RAW_SEARCH_MAX_RESULTS: int = 200
+
     # Dev-only login bypass. Honoured only outside production (see dev_login_enabled).
     DEV_LOGIN: bool = False
 
@@ -107,6 +114,7 @@ class Settings(BaseSettings):
         "PUBLIC_URL",
         "OWNER_EMAIL",
         "BASIC_MEMORY_URL",
+        "RAW_DIR",
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
         "GOOGLE_REDIRECT_URI",
@@ -125,6 +133,14 @@ class Settings(BaseSettings):
     @property
     def data_dir(self) -> Path:
         return Path(self.DATA_DIR).expanduser().resolve()
+
+    @property
+    def raw_dir(self) -> Path | None:
+        """The raw folder, resolved, or None when it is unset or missing."""
+        if not self.RAW_DIR:
+            return None
+        path = Path(self.RAW_DIR).expanduser().resolve()
+        return path if path.is_dir() else None
 
     @property
     def allowed_origins_list(self) -> list[str]:
