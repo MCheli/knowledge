@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { detectTier, qualityFor } from '@/lib/drift/device'
-import { catmullRom, DriftPath, flyTarget, nearbyNodes, orderTour } from '@/lib/drift/path'
+import { catmullRom, flyTarget, nearbyNodes } from '@/lib/drift/path'
 import {
   applySavedPositions,
   boundsOf,
@@ -51,28 +51,6 @@ describe('drift path', () => {
     const mid = catmullRom(square, 0.5)
     expect(mid.x).toBeGreaterThan(0)
     expect(mid.x).toBeLessThan(100)
-  })
-
-  it('orders waypoints as a nearest-neighbour tour', () => {
-    const scrambled = [square[0], square[2], square[1], square[3]]
-    expect(orderTour(scrambled)).toEqual([0, 2, 1, 3])
-  })
-
-  it('moves the camera at a constant speed and keeps it off the nodes', () => {
-    const path = new DriftPath(square, { offset: 30, speed: 10, random: () => 0.5 })
-    expect(path.duration).toBeGreaterThan(30)
-    const a = path.at(0)
-    const b = path.at(1)
-    const c = path.at(2)
-    const step = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)
-    expect(step(a.position, b.position)).toBeCloseTo(10, 0)
-    expect(step(b.position, c.position)).toBeCloseTo(10, 0)
-    for (const t of [0, 5, 11, 23]) {
-      const { position } = path.at(t)
-      const nearest = Math.min(...square.map((p) => step(position, p)))
-      expect(nearest).toBeGreaterThan(8)
-    }
-    expect(path.at(path.duration).progress).toBeCloseTo(0, 5)
   })
 
   it('parks the camera a fixed distance from a node, approaching from its side', () => {

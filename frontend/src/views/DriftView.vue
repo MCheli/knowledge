@@ -4,16 +4,19 @@ import { useAuthStore } from '@/stores/auth'
 import { getGraph, getLayout, putLayout } from '@/api/graph'
 import { useDriftGraph } from '@/composables/useDriftGraph'
 import { detectTier, qualityFor, readEnvironment, TIERS } from '@/lib/drift/device'
+import { DEFAULT_MODE, loadMode, saveMode, STILL } from '@/lib/drift/flight'
 import { unpinAll } from '@/lib/drift/layout'
 import { typeColor, typeLabel } from '@/lib/noteTypes'
 import NodeCard from '@/components/drift/NodeCard.vue'
 import PreviewCards from '@/components/drift/PreviewCards.vue'
 import SearchFly from '@/components/drift/SearchFly.vue'
 import FilterPanel from '@/components/drift/FilterPanel.vue'
+import FlightPicker from '@/components/drift/FlightPicker.vue'
 import '@/assets/drift.css'
 
 const TIER_KEY = 'knowledge-drift-tier'
 const TIER_LABELS = { full: '3D', lite: '3D lite', flat: '2D' }
+const IDLE_MS = 8000
 
 const auth = useAuthStore()
 const data = useDriftGraph({ fetchGraph: getGraph, fetchLayout: getLayout })
@@ -26,11 +29,26 @@ const quality = computed(() => qualityFor(tier.value))
 const showFilters = ref(false)
 const showLegend = ref(false)
 const drifting = ref(false)
+const flightMode = ref(readFlightMode())
+const lastMoving = ref(flightMode.value === STILL ? DEFAULT_MODE : flightMode.value)
+// The picked mode is waiting to resume (after the user took over, or before the first start).
+const paused = ref(flightMode.value !== STILL)
 const previews = shallowRef([])
 const toast = ref('')
 const layoutDirty = ref(false)
 const sceneError = ref('')
 const narrow = ref(typeof window !== 'undefined' && window.innerWidth < 640)
+
+function storage() {
+  try {
+    return window.localStorage
+  } catch {
+    return null // storage unavailable
+  }
+}
+function readFlightMode() {
+  return loadMode(storage(), { reducedMotion: !!readEnvironment().reducedMotion })
+}
 
 function readTier() {
   try {
@@ -49,6 +67,7 @@ function flash(text) {
 
 // --- scene lifecycle ---------------------------------------------------------------------------
 let previewTimer = 0
+let resumeTimer = 0
 let resizeObserver = null
 
 async function mountScene() {
@@ -67,6 +86,8 @@ async function mountScene() {
     onBackgroundClick: () => selectNode(null),
     onEngineStop: () => {
       layoutDirty.value = true
+      // Let the first zoom-to-fit finish before a waiting mode takes off.
+      if (paused.value && !drifting.value) scheduleResume(2400)
     },
   }
   try {
@@ -110,6 +131,7 @@ async function loadGraph() {
   pushData({ simulate: !result.hasLayout })
   if (result.hasLayout && result.missing) scene.value.settle(220)
   if (!result.hasLayout) layoutDirty.value = false
+  if (paused.value) scheduleResume(result.hasLayout ? 1500 : 3000)
 }
 
 function selectNode(node) {
@@ -117,6 +139,7 @@ function selectNode(node) {
   scene.value?.select(node ? node.id : null)
   scene.value?.setHighlight(node ? node.id : null)
   if (node && narrow.value) showFilters.value = false
+  if (!node && paused.value) scheduleResume()
 }
 
 function flyTo(node) {
@@ -126,30 +149,69 @@ function flyTo(node) {
   scene.value?.flyTo(node)
 }
 
-// --- drift mode ----------------------------------------------------------------------------------
-function startDrift() {
-  if (!scene.value) return
-  if (!scene.value.startDrift({ speed: 5, offset: 36 })) {
-    flash('Nothing to drift through yet.')
-    return
+// --- flight modes --------------------------------------------------------------------------------
+// The picked mode flies the camera; any press, touch or scroll hands control back, and the mode
+// resumes from wherever the camera is once things have been idle for a moment.
+function startFlight({ quiet = true } = {}) {
+  clearTimeout(resumeTimer)
+  if (!scene.value || flightMode.value === STILL) return false
+  if (!scene.value.startFlight(flightMode.value, { baseSpeed: 5 })) {
+    if (!quiet) flash('Nothing to fly through yet.')
+    return false
   }
   drifting.value = true
-  selectNode(null)
-  clearInterval(previewTimer)
-  previewTimer = setInterval(() => {
-    if (!scene.value?.isDrifting()) return
-    previews.value = scene.value.nearby({ limit: 3 })
-  }, 600)
+  paused.value = false
+  return true
 }
-function stopDrift() {
-  if (!drifting.value) return
-  scene.value?.stopDrift()
+/** Stop flying; with `resume` the mode comes back after IDLE_MS of quiet. */
+function stopDrift({ resume = true } = {}) {
+  clearTimeout(resumeTimer)
+  if (drifting.value) scene.value?.stopFlight()
   drifting.value = false
   previews.value = []
-  clearInterval(previewTimer)
+  paused.value = resume && flightMode.value !== STILL
+  if (paused.value) scheduleResume()
+}
+function scheduleResume(ms = IDLE_MS) {
+  clearTimeout(resumeTimer)
+  if (!paused.value) return
+  resumeTimer = setTimeout(tryResume, ms)
+}
+function tryResume() {
+  if (!paused.value || drifting.value) return
+  // Not while a card, the filters or the search box are in use, or the layout is still moving.
+  const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)
+  if (data.selected.value || showFilters.value || typing || scene.value?.isSimulating?.()) {
+    return scheduleResume(2000)
+  }
+  if (!startFlight()) scheduleResume(4000)
+}
+function pickMode(id) {
+  saveMode(storage(), id)
+  flightMode.value = id
+  if (id !== STILL) lastMoving.value = id
+  if (id === STILL) {
+    stopDrift({ resume: false })
+    return
+  }
+  selectNode(null)
+  showFilters.value = false
+  if (!startFlight({ quiet: false })) {
+    // Nothing placed yet: take off as soon as the graph is there.
+    paused.value = true
+    scheduleResume(4000)
+  }
+}
+function toggleFlight() {
+  if (drifting.value || flightMode.value !== STILL) pickMode(STILL)
+  else pickMode(lastMoving.value)
 }
 function onUserInteract() {
   if (drifting.value) stopDrift()
+  else if (paused.value) scheduleResume()
+}
+function onPointerMove() {
+  if (paused.value) scheduleResume()
 }
 
 // --- controls -----------------------------------------------------------------------------------
@@ -226,7 +288,7 @@ function onKey(e) {
     else if (showFilters.value) showFilters.value = false
     else if (drifting.value) stopDrift()
   } else if (e.key === 'd' || e.key === 'D') {
-    drifting.value ? stopDrift() : startDrift()
+    toggleFlight()
   }
 }
 function onVisibility() {
@@ -243,6 +305,10 @@ onMounted(async () => {
     scene.value?.resize(width, height)
   })
   resizeObserver.observe(container.value)
+  previewTimer = setInterval(() => {
+    if (!scene.value?.isDrifting()) return
+    previews.value = scene.value.nearby({ limit: 3 })
+  }, 600)
   await mountScene()
   await loadGraph()
 })
@@ -252,6 +318,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibility)
   resizeObserver?.disconnect()
   clearInterval(previewTimer)
+  clearTimeout(resumeTimer)
   scene.value?.dispose()
   scene.value = null
 })
@@ -269,6 +336,7 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
       ref="container"
       class="absolute inset-0"
       @pointerdown="onUserInteract"
+      @pointermove="onPointerMove"
       @wheel.passive="onUserInteract"
     />
 
@@ -301,18 +369,7 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
         <SearchFly ref="searchBox" :search="(q) => data.search(q)" @pick="flyTo" />
       </div>
       <div class="pointer-events-auto hidden items-center gap-1.5 sm:flex">
-        <button
-          type="button"
-          class="drift-btn"
-          :class="{ 'is-on': drifting }"
-          @click="drifting ? stopDrift() : startDrift()"
-        >
-          <span
-            class="inline-block h-1.5 w-1.5 rounded-full"
-            :class="drifting ? 'bg-[#5eead4] animate-pulse' : 'bg-white/40'"
-          />
-          Auto-drift
-        </button>
+        <FlightPicker :mode="flightMode" :flying="drifting" :paused="paused" @pick="pickMode" />
         <button
           type="button"
           class="drift-btn"
@@ -374,14 +431,14 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
       class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 p-3 safe-bottom sm:p-4"
     >
       <div class="pointer-events-auto flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          class="drift-btn sm:hidden"
-          :class="{ 'is-on': drifting }"
-          @click="drifting ? stopDrift() : startDrift()"
-        >
-          Auto-drift
-        </button>
+        <FlightPicker
+          class="sm:hidden"
+          :mode="flightMode"
+          :flying="drifting"
+          :paused="paused"
+          up
+          @pick="pickMode"
+        />
         <button
           type="button"
           class="drift-btn sm:hidden"
@@ -410,7 +467,11 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
             {{ TIER_LABELS[t] }}
           </button>
         </div>
-        <button type="button" class="drift-btn hidden sm:inline-flex" @click="scene?.zoomToFit()">
+        <button
+          type="button"
+          class="drift-btn hidden sm:inline-flex"
+          @click="(stopDrift(), scene?.zoomToFit())"
+        >
           Fit
         </button>
         <button
@@ -489,7 +550,8 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
       v-if="data.graph.value && !drifting && !data.selected.value && !narrow"
       class="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 text-xs text-white/35"
     >
-      drag to orbit · scroll to zoom · click a note · <kbd>/</kbd> search · <kbd>d</kbd> drift
+      drag to orbit · scroll to zoom · click a note · <kbd>/</kbd> search · <kbd>d</kbd> flight
+      on/off
     </p>
   </div>
 </template>

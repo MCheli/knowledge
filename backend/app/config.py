@@ -35,6 +35,19 @@ _PLACEHOLDER_SECRETS = {
 }
 
 
+# Drift's fly-through modes (frontend/src/lib/drift/flight.js MODES); "still" turns motion off.
+AMBIENT_MODES = (
+    "flythrough",
+    "wander",
+    "orbit",
+    "hubhop",
+    "spiral",
+    "comet",
+    "linkwalk",
+    "still",
+)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=_find_env_file(),
@@ -108,6 +121,10 @@ class Settings(BaseSettings):
     # comma-separated, e.g. http://127.0.0.1:8765. Empty keeps frame-ancestors 'none'.
     AMBIENT_FRAME_ANCESTORS: str = ""
 
+    # The /ambient page's default fly-through mode (one of AMBIENT_MODES); a #mode= in the
+    # page's URL fragment overrides it. Empty or unknown means the page's own default (wander).
+    AMBIENT_MODE: str = ""
+
     @field_validator(
         "COOKIE_DOMAIN",
         "ENABLE_DOCS",
@@ -165,6 +182,11 @@ class Settings(BaseSettings):
     def dev_login_enabled(self) -> bool:
         """The bypass works only when asked for AND this is not production."""
         return self.DEV_LOGIN and not self.is_production
+
+    @property
+    def ambient_mode(self) -> str | None:
+        mode = self.AMBIENT_MODE.strip().lower().replace("-", "").replace("_", "").replace(" ", "")
+        return mode if mode in AMBIENT_MODES else None
 
     @property
     def editor_enabled(self) -> bool:

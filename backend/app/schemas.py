@@ -36,6 +36,8 @@ class MeOut(UserOut):
     can_edit: bool = False
     # The Raw area: the raw folder is mounted and the caller is the owner's session.
     raw_enabled: bool = False
+    # The ambient display's default fly-through mode (KNOWLEDGE_AMBIENT_MODE), if set.
+    ambient_mode: str | None = None
 
 
 class DevLoginRequest(BaseModel):

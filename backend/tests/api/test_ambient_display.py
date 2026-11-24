@@ -108,6 +108,17 @@ def test_excluded_maps_stay_excluded_under_old_and_new_names(owner, ambient_key)
     assert owner.get("/api/settings/ambient-scope").json() == original
 
 
+def test_ambient_mode_default_comes_from_the_setting(ambient_key, monkeypatch):
+    """/api/me carries KNOWLEDGE_AMBIENT_MODE so the page can fly that mode by default."""
+    client = keyed(ambient_key)
+    monkeypatch.setattr(settings, "AMBIENT_MODE", "")
+    assert client.get("/api/me").json()["ambient_mode"] is None
+    monkeypatch.setattr(settings, "AMBIENT_MODE", " Hub-Hop ")
+    assert client.get("/api/me").json()["ambient_mode"] == "hubhop"
+    monkeypatch.setattr(settings, "AMBIENT_MODE", "warp")
+    assert client.get("/api/me").json()["ambient_mode"] is None
+
+
 def test_key_is_only_accepted_in_the_header(ambient_key):
     """The page keeps the key out of the path and query so it never reaches server logs."""
     anon = TestClient(app)
