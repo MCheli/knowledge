@@ -1,0 +1,163 @@
+"""The SQLite index: walking, link resolution, counts, rebuilds and renames."""
+
+from __future__ import annotations
+
+import shutil
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from app.index.builder import build_index, iter_markdown_files
+from app.vault.resolver import LinkResolver
+from tests.conftest import FIXTURE_VAULT
+
+
+@pytest.fixture(scope="module")
+def index(tmp_path_factory):
+    data = tmp_path_factory.mktemp("index")
+    result = build_index(FIXTURE_VAULT, data)
+    conn = sqlite3.connect(result.index_path)
+    conn.row_factory = sqlite3.Row
+    yield conn, result
+    conn.close()
+
+
+def test_walk_skips_dotfolders_and_non_markdown():
+    rels = [rel for rel, _ in iter_markdown_files(FIXTURE_VAULT)]
+    assert "knowledge/Alice Example.md" in rels
+    assert not any(r.startswith(".obsidian") for r in rels)
+    assert "notes.txt" not in rels
+    assert "03-diary/_state.md" in rels  # underscore files are indexed (ranked low later)
+
+
+def test_counts(index):
+    conn, result = index
+    assert result.notes == 47
+    assert result.observations == 30
+    assert conn.execute("SELECT COUNT(*) FROM notes WHERE is_diary_day=1").fetchone()[0] == 5
+    assert conn.execute("SELECT COUNT(*) FROM notes WHERE is_underscore=1").fetchone()[0] == 3
+    assert result.seconds < 5
+
+
+def test_resolution_by_basename_case_insensitive_alias_and_date(index):
+    conn, _ = index
+    rows = conn.execute(
+        "SELECT target_raw, target FROM links WHERE source='knowledge/Mystery Gadget.md'"
+    ).fetchall()
+    got = {r["target_raw"]: r["target"] for r in rows}
+    assert got["alice example"] == "knowledge/Alice Example.md"
+    assert got["Ali"] == "knowledge/Alice Example.md"
+    assert got["A. Example"] == "knowledge/Alice Example.md"
+    assert got["2026-11-20"] == "03-diary/2026/11/2026-11-20.md"
+    assert got["Nobody Here"] is None
+
+
+def test_unresolved_links_are_counted(index):
+    conn, result = index
+    unresolved = conn.execute("SELECT target_raw FROM links WHERE target IS NULL").fetchall()
+    raws = {r["target_raw"] for r in unresolved}
+    assert "Nobody Here" in raws
+    assert "Example County" in raws
+    assert result.unresolved == len(unresolved)
+
+
+def test_link_kinds(index):
+    conn, _ = index
+    kinds = conn.execute(
+        "SELECT kind, COUNT(*) AS c FROM links WHERE source='knowledge/Alice Example.md' GROUP BY kind"
+    ).fetchall()
+    kinds = {r["kind"]: r["c"] for r in kinds}
+    assert kinds["category"] == 2
+    assert kinds["relation:family_of"] == 1
+    assert kinds["inline"] >= 3
+
+
+def test_backlink_context_is_the_sentence(index):
+    conn, _ = index
+    rows = conn.execute(
+        "SELECT source, context FROM links WHERE target='knowledge/Kei Truck.md' AND source LIKE '03-diary/%'"
+    ).fetchall()
+    by_source = {r["source"]: r["context"] for r in rows}
+    assert "03-diary/2026/11/2026-11-20.md" in by_source
+    assert "hardware store" in by_source["03-diary/2026/11/2026-11-20.md"]
+
+
+def test_note_maps_include_the_map_itself(index):
+    conn, _ = index
+    rows = conn.execute("SELECT path, via FROM note_maps WHERE map='Vehicles'").fetchall()
+    got = {r["path"]: r["via"] for r in rows}
+    assert got["knowledge/Kei Truck.md"] == "category"
+    assert got["knowledge/Old Hatchback.md"] == "category"
+    assert got["maps/Vehicles.md"] == "self"
+
+
+def test_fts_table_covers_title_aliases_body(index):
+    conn, _ = index
+    hit = conn.execute("SELECT path FROM notes_fts WHERE notes_fts MATCH 'aliases:ali'").fetchall()
+    assert [r["path"] for r in hit] == ["knowledge/Alice Example.md"]
+    hit = conn.execute("SELECT path FROM notes_fts WHERE notes_fts MATCH 'mulch'").fetchall()
+    assert "03-diary/2026/11/2026-11-20.md" in {r["path"] for r in hit}
+
+
+def test_bases_are_recorded(index):
+    conn, _ = index
+    kinds = conn.execute("SELECT kind, COUNT(*) AS c FROM bases GROUP BY kind").fetchall()
+    kinds = {r["kind"]: r["c"] for r in kinds}
+    assert kinds["diary_backlinks"] == 7
+    assert kinds["map_table"] == 15
+    assert kinds["unsupported"] == 1
+
+
+def test_rebuild_after_rename_is_consistent(tmp_path):
+    vault = tmp_path / "vault"
+    shutil.copytree(FIXTURE_VAULT, vault)
+    data = tmp_path / "data"
+    first = build_index(vault, data)
+    assert first.notes == 47
+    # Rename a note: links to the old basename go unresolved, the alias still resolves.
+    (vault / "knowledge/Alice Example.md").rename(vault / "knowledge/Alice Renamed.md")
+    second = build_index(vault, data)
+    assert second.notes == 47
+    conn = sqlite3.connect(second.index_path)
+    assert (
+        conn.execute(
+            "SELECT COUNT(*) FROM notes WHERE path='knowledge/Alice Example.md'"
+        ).fetchone()[0]
+        == 0
+    )
+    assert (
+        conn.execute(
+            "SELECT COUNT(*) FROM notes WHERE path='knowledge/Alice Renamed.md'"
+        ).fetchone()[0]
+        == 1
+    )
+    alias_hit = conn.execute(
+        "SELECT target FROM links WHERE target_raw='Ali' AND source='knowledge/Mystery Gadget.md'"
+    ).fetchone()[0]
+    assert alias_hit == "knowledge/Alice Renamed.md"
+    assert second.unresolved > first.unresolved
+    conn.close()
+    assert not (data / "index.sqlite.tmp").exists()
+
+
+def test_resolver_prefers_basename_over_alias_and_handles_paths():
+    r = LinkResolver.build(
+        [
+            ("knowledge/Alice Example.md", ["Ali"]),
+            ("knowledge/Ali.md", []),
+            ("03-diary/2026/11/2026-11-20.md", []),
+        ]
+    )
+    assert r.resolve("Ali") == "knowledge/Ali.md"  # a real file named Ali wins over an alias
+    assert r.resolve("ALICE   example") == "knowledge/Alice Example.md"
+    assert r.resolve("knowledge/Alice Example") == "knowledge/Alice Example.md"
+    assert r.resolve("knowledge/Alice Example.md") == "knowledge/Alice Example.md"
+    assert r.resolve("2026-11-20") == "03-diary/2026/11/2026-11-20.md"
+    assert r.resolve("") is None
+    assert r.resolve("Missing") is None
+
+
+def test_build_index_requires_a_directory(tmp_path: Path):
+    with pytest.raises(FileNotFoundError):
+        build_index(tmp_path / "missing", tmp_path / "data").notes  # noqa: B018

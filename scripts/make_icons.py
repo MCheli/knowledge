@@ -21,7 +21,9 @@ OUT = Path(__file__).resolve().parents[1] / "frontend" / "public"
 def _png(width: int, height: int, rows: list[bytes]) -> bytes:
     def chunk(tag: bytes, data: bytes) -> bytes:
         body = tag + data
-        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+        return (
+            struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+        )
 
     raw = b"".join(b"\x00" + r for r in rows)
     return (

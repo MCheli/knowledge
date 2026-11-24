@@ -35,7 +35,21 @@ async def lifespan(_app: FastAPI):
         raise RuntimeError("FATAL: insecure production settings: " + " ".join(errors))
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     logger.info("Vault: %s; data dir: %s", settings.vault_path, settings.data_dir)
-    yield
+    if not settings.vault_path.is_dir():
+        raise RuntimeError(f"FATAL: KNOWLEDGE_VAULT_PATH {settings.vault_path} is not a directory")
+
+    from app.index.builder import build_index
+    from app.index.watcher import VaultWatcher
+
+    build_index(settings.vault_path, settings.data_dir)
+    watcher = VaultWatcher(settings.vault_path, settings.data_dir, settings.WATCH_DEBOUNCE_MS)
+    _app.state.watcher = watcher
+    if settings.WATCH:
+        watcher.start()
+    try:
+        yield
+    finally:
+        watcher.stop()
 
 
 app = FastAPI(
