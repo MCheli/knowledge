@@ -203,6 +203,8 @@ export function createScene(el, options = {}) {
           graph.zoomToFit(1800, 60)
         }
       }
+      // A drift started while the layout was still moving: re-plan on the settled positions.
+      if (state.drift) retargetDrift(4000)
       onEngineStop()
     })
     .onEngineTick(() => {
@@ -624,6 +626,21 @@ export function createScene(el, options = {}) {
     return true
   }
 
+  /** Replace the current path with a fresh one and glide onto it. */
+  function retargetDrift(blendMs = 4000) {
+    const next = buildDriftPath(camera.position)
+    if (!next) return false
+    state.drift = {
+      path: next,
+      t0: state.time,
+      from: camera.position.clone(),
+      fromLook: controls ? controls.target.clone() : new THREE.Vector3(),
+      blendMs,
+      lastProgress: 0,
+    }
+    return true
+  }
+
   function stopDrift() {
     if (!state.drift) return
     state.drift = null
@@ -640,16 +657,7 @@ export function createScene(el, options = {}) {
     const { position, lookAt, progress } = d.path.at(elapsed)
     if (progress < d.lastProgress - 0.5) {
       // Loop finished: pick a fresh set of waypoints and glide onto the new path.
-      const next = buildDriftPath(camera.position)
-      if (next) {
-        state.drift = {
-          path: next,
-          t0: state.time,
-          from: camera.position.clone(),
-          fromLook: controls ? controls.target.clone() : new THREE.Vector3(),
-          blendMs: 4000,
-          lastProgress: 0,
-        }
+      if (retargetDrift(4000)) {
         onDriftLoop()
         return updateDrift()
       }
@@ -715,6 +723,7 @@ export function createScene(el, options = {}) {
       graph.cooldownTicks(simulate ? Infinity : 0)
       graph.warmupTicks(0)
       state.settled = !simulate
+      state.simulating = simulate
       graph.graphData({ nodes, links })
       rebuildLinkBuffers()
       paintNodes()
@@ -730,6 +739,8 @@ export function createScene(el, options = {}) {
 
     /** Partially pinned data (saved layout + new nodes): settle only the free nodes. */
     settle(ticks = 220) {
+      state.simulating = true
+      state.settled = false
       graph.cooldownTicks(ticks)
       graph.d3ReheatSimulation()
     },
