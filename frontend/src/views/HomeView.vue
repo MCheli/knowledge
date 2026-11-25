@@ -47,11 +47,12 @@ function submit() {
       <input
         v-model="query"
         class="input py-3 text-base"
+        type="search"
         placeholder="Search people, places, projects, diary…"
         autocomplete="off"
         enterkeyhint="search"
       />
-      <span class="absolute right-3 top-3.5 hidden text-xs muted md:block">⌘K</span>
+      <span class="kbd-hint absolute right-3 top-3.5 hidden text-xs muted md:block">⌘K</span>
     </form>
     <div v-if="query" class="card mt-2 p-2">
       <SearchResults :results="results" :loading="loading" :query="query" />

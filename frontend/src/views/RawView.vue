@@ -90,6 +90,7 @@ function open(entry) {
         class="input"
         :placeholder="path ? `Search in ${path}` : 'Search raw files'"
         aria-label="Search raw files"
+        enterkeyhint="search"
         minlength="2"
         maxlength="200"
       />

@@ -66,6 +66,7 @@ defineExpose({ focus: () => input.value?.focus() })
         placeholder="Fly to a note…"
         class="w-full bg-transparent text-sm text-white placeholder:text-white/40 focus:outline-none"
         autocomplete="off"
+        enterkeyhint="go"
         @focus="open = results.length > 0"
         @blur="setTimeout(() => (open = false), 120)"
         @keydown="onKey"

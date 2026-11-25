@@ -89,7 +89,7 @@ onBeforeUnmount(() => {
           data-preview-card
           :class="
             preview.sheet
-              ? 'max-h-[70vh] w-full overflow-y-auto rounded-t-2xl bg-paper-50 p-5 pb-8 shadow-xl safe-bottom dark:bg-ink-800'
+              ? 'max-h-[70dvh] w-full overflow-y-auto rounded-t-2xl bg-paper-50 p-5 pb-8 shadow-xl safe-bottom dark:bg-ink-800'
               : 'card pointer-events-auto fixed shadow-lg'
           "
           :style="preview.sheet ? undefined : cardStyle"

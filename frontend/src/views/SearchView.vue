@@ -49,6 +49,7 @@ watch([selectedType, includeDiary], () => {
     <input
       ref="input"
       v-model="query"
+      type="search"
       class="input py-3 text-base"
       placeholder="Search titles, aliases and text…"
       autocomplete="off"
