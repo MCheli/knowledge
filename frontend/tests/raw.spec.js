@@ -134,7 +134,8 @@ describe('the Raw files link', () => {
     const { router } = await shellFor(owner)
     for (const [path, name] of [
       ['/raw', 'raw'],
-      ['/raw/file?path=notes/readme.txt', 'raw-file'],
+      ['/raw?path=notes/readme.txt', 'raw'],
+      ['/raw/file?path=notes/readme.txt', 'raw'], // older links redirect
       ['/raw/transcripts', 'raw-transcripts'],
       ['/raw/transcripts/2026-11-20', 'raw-transcript-day'],
     ]) {
