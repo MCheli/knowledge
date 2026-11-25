@@ -1,7 +1,9 @@
 """Serve the built frontend and the API for the Playwright phone checks.
 
-Fixture vault, a throwaway data dir, dev login on, and the SPA from frontend/dist (run
-`npm run build` first). Playwright starts this itself (see frontend/playwright.config.js):
+Fixture vault (a throwaway copy with tests/fixtures/e2e-extra laid over it, so phone-only
+fixtures such as a diary day with long metadata don't change the backend tests' counts), a
+throwaway data dir, dev login on, and the SPA from frontend/dist (run `npm run build` first).
+Playwright starts this itself (see frontend/playwright.config.js):
 
     python3 scripts/e2e_server.py [port]        # from the repo root; default port 8791
 """
@@ -9,6 +11,7 @@ Fixture vault, a throwaway data dir, dev login on, and the SPA from frontend/dis
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -20,9 +23,13 @@ port = int(sys.argv[1]) if len(sys.argv) > 1 else 8791
 if not (DIST / "index.html").exists():
     sys.exit(f"{DIST} has no index.html; run `npm run build` in frontend/ first")
 
+vault = Path(tempfile.mkdtemp(prefix="knowledge-e2e-vault-")) / "vault"
+shutil.copytree(ROOT / "tests" / "fixtures" / "vault", vault)
+shutil.copytree(ROOT / "tests" / "fixtures" / "e2e-extra", vault, dirs_exist_ok=True)
+
 defaults = {
     "KNOWLEDGE_ENV": "development",
-    "KNOWLEDGE_VAULT_PATH": str(ROOT / "tests" / "fixtures" / "vault"),
+    "KNOWLEDGE_VAULT_PATH": str(vault),
     "KNOWLEDGE_DATA_DIR": tempfile.mkdtemp(prefix="knowledge-e2e-"),
     "KNOWLEDGE_STATIC_DIR": str(DIST),
     "KNOWLEDGE_WATCH": "false",

@@ -52,24 +52,27 @@ async function loadBacklinks() {
     <nav class="mb-4 flex items-center justify-between gap-2 text-sm">
       <button
         type="button"
-        class="btn-ghost"
+        class="btn-ghost min-w-0 px-2 sm:px-3"
         :disabled="!data?.prev"
         :class="!data?.prev ? 'opacity-40' : ''"
         @click="go(data?.prev)"
       >
-        ← {{ data?.prev || 'Earlier' }}
+        <span class="truncate">← {{ data?.prev || 'Earlier' }}</span>
       </button>
-      <RouterLink :to="{ name: 'diary', query: { year: date.slice(0, 4) } }" class="btn-ghost">
+      <RouterLink
+        :to="{ name: 'diary', query: { year: date.slice(0, 4) } }"
+        class="btn-ghost shrink-0 px-2 sm:px-3"
+      >
         Calendar
       </RouterLink>
       <button
         type="button"
-        class="btn-ghost"
+        class="btn-ghost min-w-0 px-2 sm:px-3"
         :disabled="!data?.next"
         :class="!data?.next ? 'opacity-40' : ''"
         @click="go(data?.next)"
       >
-        {{ data?.next || 'Later' }} →
+        <span class="truncate">{{ data?.next || 'Later' }} →</span>
       </button>
     </nav>
 
