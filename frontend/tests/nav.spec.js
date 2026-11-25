@@ -125,7 +125,7 @@ describe('main navigation', () => {
     expect(wrapper.find('[data-sheet="more"]').text()).not.toContain('Request edit access')
   })
 
-  it('offers an Open Drift card near the top of the Home page', async () => {
+  it('puts Recently changed first on the Home page, with no Open Drift card', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const router = testRouter()
@@ -133,13 +133,12 @@ describe('main navigation', () => {
     await router.isReady()
     const wrapper = mount(HomeView, { global: { plugins: [pinia, router] } })
     await flushPromises()
-    const card = wrapper.find('[data-action="open-drift"]')
-    expect(card.exists()).toBe(true)
-    expect(card.attributes('href')).toBe('/drift')
-    expect(card.text()).toContain('Open Drift')
-    // It sits right under the search box, above the On this day / Maps sections.
-    const order = wrapper.findAll('form, [data-action="open-drift"], section')
+    // Drift lives in the navigation now, not on the Home page.
+    expect(wrapper.find('[data-action="open-drift"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/drift"]').exists()).toBe(false)
+    // Right under the search box, above the Maps section.
+    const order = wrapper.findAll('form, section')
     expect(order[0].element.tagName).toBe('FORM')
-    expect(order[1].attributes('data-action')).toBe('open-drift')
+    expect(labels(wrapper.findAll('section h2'))).toEqual(['Recently changed', 'Maps'])
   })
 })

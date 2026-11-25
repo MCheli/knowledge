@@ -66,35 +66,15 @@ function submit() {
     </div>
 
     <template v-if="!query">
-      <RouterLink
-        to="/drift"
-        class="tile mt-4 flex-row items-center gap-3 py-3"
-        data-action="open-drift"
-      >
-        <span
-          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0b1024] text-[#5eead4]"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            class="h-6 w-6"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path
-              d="M12 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-6.5 13a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm13 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM10.8 6.9 6.7 13m6.5-6.1 4.1 6.1M8 17.5h8"
-            />
-          </svg>
-        </span>
-        <span class="min-w-0">
-          <span class="block font-medium">Open Drift</span>
-          <span class="block text-xs muted">
-            Fly through your notes as a graph: 3D on a desktop, 2D on a phone.
-          </span>
-        </span>
-      </RouterLink>
+      <section>
+        <h2 class="section-title">Recently changed</h2>
+        <ul class="card divide-y divide-paper-200 p-2 dark:divide-ink-700">
+          <li v-for="n in recent" :key="n.path">
+            <NoteListItem :note="n" />
+          </li>
+          <li v-if="!recent.length" class="px-2 py-3 text-sm muted">Nothing to show.</li>
+        </ul>
+      </section>
 
       <section v-if="onThisDay.length">
         <h2 class="section-title">On this day</h2>
@@ -123,16 +103,6 @@ function submit() {
           </RouterLink>
         </div>
         <p v-if="!maps.length" class="text-sm muted">No maps in your scope yet.</p>
-      </section>
-
-      <section>
-        <h2 class="section-title">Recently changed</h2>
-        <ul class="card divide-y divide-paper-200 p-2 dark:divide-ink-700">
-          <li v-for="n in recent" :key="n.path">
-            <NoteListItem :note="n" />
-          </li>
-          <li v-if="!recent.length" class="px-2 py-3 text-sm muted">Nothing to show.</li>
-        </ul>
       </section>
     </template>
   </div>
