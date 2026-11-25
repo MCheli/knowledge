@@ -12,7 +12,7 @@ import {
 } from '@/lib/raw'
 import { routes, installGuards } from '@/router'
 import { useAuthStore } from '@/stores/auth'
-import AppShell from '@/components/AppShell.vue'
+import { Shell } from './helpers/shell'
 
 // Made-up transcript lines; the real ones are never read by tests.
 const LINES = [
@@ -91,7 +91,7 @@ async function shellFor(user) {
   installGuards(router)
   await router.push('/')
   await router.isReady()
-  const wrapper = mount(AppShell, {
+  const wrapper = mount(Shell, {
     global: { plugins: [pinia, router] },
     slots: { default: '<p>page</p>' },
   })

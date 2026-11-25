@@ -2,9 +2,9 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 /**
- * Formatting buttons for the Markdown editor. On phones it sits at the bottom of the screen and
- * follows the visual viewport, so it stays just above the keyboard; on wide screens it is a
- * normal bar above the editor.
+ * Formatting buttons for the Markdown editor. On phones it sits just above the tab bar and
+ * follows the visual viewport, so it stays just above the keyboard (which covers the tab bar);
+ * on wide screens it is a normal bar above the editor.
  */
 const props = defineProps({
   editor: { type: Object, default: null },
@@ -57,7 +57,7 @@ function run(id) {
   <div
     class="editor-toolbar flex items-center gap-0.5 overflow-x-auto border-paper-200 bg-paper-50/95 px-2 py-1 backdrop-blur dark:border-ink-700 dark:bg-ink-900/95"
     :class="phone ? 'fixed inset-x-0 z-40 border-t safe-bottom' : 'rounded-lg border'"
-    :style="phone ? { bottom: `${bottom}px` } : undefined"
+    :style="phone ? { bottom: `max(${bottom}px, var(--tabbar-top))` } : undefined"
     role="toolbar"
     aria-label="Formatting"
   >
