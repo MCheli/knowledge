@@ -124,7 +124,7 @@ function open(entry) {
             class="block px-3 py-2 hover:bg-paper-100 dark:hover:bg-ink-700"
           >
             <span class="block break-all text-xs muted">{{ r.path }}:{{ r.line }}</span>
-            <span class="block whitespace-pre-wrap break-words font-mono text-xs">{{
+            <span class="block whitespace-pre-wrap wrap-break-word font-mono text-xs">{{
               r.text
             }}</span>
           </RouterLink>

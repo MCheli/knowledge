@@ -70,7 +70,7 @@ const expanded = reactive({})
       >
         <dt class="text-[11px] font-semibold uppercase tracking-wide muted">{{ p.label }}</dt>
         <dd
-          class="mt-0.5 text-sm text-ink-700 [overflow-wrap:anywhere] dark:text-paper-200"
+          class="mt-0.5 text-sm text-ink-700 wrap-anywhere dark:text-paper-200"
           :class="p.value.length > COLLAPSE && !expanded[p.key] ? 'line-clamp-3' : ''"
         >
           {{ p.value }}

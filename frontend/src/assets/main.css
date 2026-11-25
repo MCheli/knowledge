@@ -1,6 +1,177 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Class names come from the app's own sources only (as Tailwind 3's `content` did). */
+@import 'tailwindcss' source(none);
+@source '../../index.html';
+@source '../**/*.{vue,js}';
+
+/* Dark mode follows the `dark` class the theme store sets on <html>, not the system setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* `md` is the switch from the phone layout (top bar + bottom tabs) to the desktop sidebar. It
+   also needs some height, so a phone turned sideways (844x390, 932x430) keeps the phone layout
+   instead of a sidebar that is cut off at the bottom. */
+@custom-variant md (@media (min-width: 768px) and (min-height: 540px));
+
+@theme {
+  /* Calm paper/ink palette; note-type colours live in src/lib/noteTypes.js. */
+  --color-paper-50: #fbfaf7;
+  --color-paper-100: #f4f2ec;
+  --color-paper-200: #e8e4da;
+  --color-paper-300: #d6d0c2;
+
+  --color-ink-900: #15171c;
+  --color-ink-800: #1e2128;
+  --color-ink-700: #2a2e37;
+  --color-ink-600: #3b4049;
+  --color-ink-400: #7c828d;
+  --color-ink-300: #a9aeb7;
+
+  --color-accent-400: #5eb3a6;
+  --color-accent-500: #3f9b8e;
+  --color-accent-600: #2f7f74;
+  --color-accent-700: #26665d;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+
+  /* Tailwind 3's fixed line heights. Tailwind 4's are ratios, which grow with the 16px that
+     fields get on phones (below) and with em-sized text. */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+  /* Tailwind 4's preflight trims the padding inside WebKit date fields; keep the browser's, as
+     Tailwind 3 did. */
+  ::-webkit-date-and-time-value {
+    min-height: revert;
+  }
+  ::-webkit-datetime-edit {
+    display: revert;
+  }
+  ::-webkit-datetime-edit-fields-wrapper {
+    padding: revert;
+  }
+  ::-webkit-datetime-edit,
+  ::-webkit-datetime-edit-year-field,
+  ::-webkit-datetime-edit-month-field,
+  ::-webkit-datetime-edit-day-field,
+  ::-webkit-datetime-edit-hour-field,
+  ::-webkit-datetime-edit-minute-field,
+  ::-webkit-datetime-edit-second-field,
+  ::-webkit-datetime-edit-millisecond-field,
+  ::-webkit-datetime-edit-meridiem-field {
+    padding-block: revert;
+  }
+  /* Tailwind 4 gives buttons the default cursor; keep Tailwind 3's pointer. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@utility card {
+  @apply rounded-xl border border-paper-200 bg-white p-4 shadow-xs dark:border-ink-700 dark:bg-ink-800;
+}
+
+@utility chip {
+  @apply inline-flex max-w-full items-center gap-1 rounded-full wrap-anywhere border border-paper-300 bg-paper-100 px-2.5 py-0.5 text-xs font-medium text-ink-700 dark:border-ink-600 dark:bg-ink-700 dark:text-paper-200;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors;
+}
+
+@utility btn-primary {
+  @apply btn bg-accent-600 text-white hover:bg-accent-700 disabled:opacity-50;
+}
+
+@utility btn-ghost {
+  @apply btn text-ink-700 hover:bg-paper-200 dark:text-paper-200 dark:hover:bg-ink-700;
+}
+
+@utility input {
+  @apply w-full rounded-lg border border-paper-300 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400 dark:border-ink-600 dark:bg-ink-800 dark:text-paper-100;
+}
+
+@utility muted {
+  @apply text-ink-400 dark:text-ink-300;
+}
+
+@utility page {
+  /* Page content. On phones the side gutters grow by the safe-area insets (a notch in
+     landscape) and the bottom leaves room for the tab bar. */
+  @apply mx-auto w-full min-w-0 max-w-5xl pt-4;
+  padding-left: calc(1rem + env(safe-area-inset-left));
+  padding-right: calc(1rem + env(safe-area-inset-right));
+  padding-bottom: calc(var(--tabbar-space) + 1rem);
+  @media (min-width: 640px) {
+    padding-left: calc(1.5rem + env(safe-area-inset-left));
+    padding-right: calc(1.5rem + env(safe-area-inset-right));
+  }
+  @media (min-width: 768px) and (min-height: 540px) {
+    padding-bottom: 2.5rem;
+  }
+}
+
+@utility section-title {
+  @apply mb-2 mt-8 text-xs font-semibold uppercase tracking-wider muted;
+}
+
+@utility tile {
+  @apply card flex flex-col gap-1 transition-colors hover:border-accent-500;
+}
+
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility above-tabbar {
+  /* Lifts something pinned to the bottom of the screen clear of the phone tab bar. */
+  margin-bottom: var(--tabbar-space);
+}
+
+@utility safe-x {
+  /* Phone bars: background edge to edge, content clear of a landscape notch. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+@utility safe-x-4 {
+  padding-left: calc(1rem + env(safe-area-inset-left));
+  padding-right: calc(1rem + env(safe-area-inset-right));
+}
+
+@utility kbd-hint {
+  /* Keyboard-shortcut hints (⌘K, Esc, /) mean nothing on a touch screen. */
+  @media (hover: none) and (pointer: coarse) {
+    display: none !important;
+  }
+}
 
 @layer base {
   /* The phone tab bar (PhoneTabBar.vue): its height and its gap from the screen edges, and how
@@ -18,7 +189,7 @@
       --tabbar-h: 3.5rem;
     }
   }
-  @screen md {
+  @media (min-width: 768px) and (min-height: 540px) {
     :root {
       --tabbar-top: 0px;
       --tabbar-space: 0px;
@@ -44,7 +215,7 @@
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
-    @apply outline-none ring-2 ring-accent-500 ring-offset-2 ring-offset-paper-50 dark:ring-offset-ink-900;
+    @apply outline-hidden ring-2 ring-accent-500 ring-offset-2 ring-offset-paper-50 dark:ring-offset-ink-900;
   }
   button,
   [role='button'],
@@ -76,184 +247,109 @@
   }
 }
 
-@layer components {
-  .card {
-    @apply rounded-xl border border-paper-200 bg-white p-4 shadow-sm dark:border-ink-700 dark:bg-ink-800;
-  }
-  .chip {
-    @apply inline-flex max-w-full items-center gap-1 rounded-full [overflow-wrap:anywhere] border border-paper-300 bg-paper-100 px-2.5 py-0.5 text-xs font-medium text-ink-700 dark:border-ink-600 dark:bg-ink-700 dark:text-paper-200;
-  }
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors;
-  }
-  .btn-primary {
-    @apply btn bg-accent-600 text-white hover:bg-accent-700 disabled:opacity-50;
-  }
-  .btn-ghost {
-    @apply btn text-ink-700 hover:bg-paper-200 dark:text-paper-200 dark:hover:bg-ink-700;
-  }
-  .input {
-    @apply w-full rounded-lg border border-paper-300 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400 dark:border-ink-600 dark:bg-ink-800 dark:text-paper-100;
-  }
-  .muted {
-    @apply text-ink-400 dark:text-ink-300;
-  }
-  /* Page content. On phones the side gutters grow by the safe-area insets (a notch in
-     landscape) and the bottom leaves room for the tab bar. */
-  .page {
-    @apply mx-auto w-full min-w-0 max-w-5xl pt-4;
-    padding-left: calc(1rem + env(safe-area-inset-left));
-    padding-right: calc(1rem + env(safe-area-inset-right));
-    padding-bottom: calc(var(--tabbar-space) + 1rem);
-  }
-  @media (min-width: 640px) {
-    .page {
-      padding-left: calc(1.5rem + env(safe-area-inset-left));
-      padding-right: calc(1.5rem + env(safe-area-inset-right));
-    }
-  }
-  @screen md {
-    .page {
-      padding-bottom: 2.5rem;
-    }
-  }
-  .section-title {
-    @apply mb-2 mt-8 text-xs font-semibold uppercase tracking-wider muted;
-  }
-  .tile {
-    @apply card flex flex-col gap-1 transition-colors hover:border-accent-500;
-  }
-}
-
-/* Reading typography for rendered note bodies. Long URLs and tokens wrap instead of widening
-   the page (a wider page makes iOS Safari zoom out and the layout stops short of the edge). */
-.prose-note {
-  @apply max-w-prose font-serif text-[1.05rem] leading-7 text-ink-800 dark:text-paper-100;
-  overflow-wrap: break-word;
-}
-.prose-note a,
-.prose-note :not(pre) > code {
-  overflow-wrap: anywhere;
-}
-/* Tables scroll sideways inside their own box (NoteBody wraps each one). */
-.prose-note .table-scroll {
-  @apply my-4 max-w-full overflow-x-auto;
-}
-.prose-note .table-scroll > table {
-  @apply my-0;
-}
-.prose-note h1,
-.prose-note h2,
-.prose-note h3,
-.prose-note h4 {
-  @apply mb-2 mt-7 font-sans font-semibold tracking-tight text-ink-900 dark:text-paper-50;
-}
-.prose-note h1 {
-  @apply text-2xl;
-}
-.prose-note h2 {
-  @apply border-b border-paper-200 pb-1 text-xl dark:border-ink-700;
-}
-.prose-note h3 {
-  @apply text-lg;
-}
-.prose-note p {
-  @apply my-3;
-}
-.prose-note ul {
-  @apply my-3 list-disc pl-6;
-}
-.prose-note ol {
-  @apply my-3 list-decimal pl-6;
-}
-.prose-note li {
-  @apply my-1;
-}
-.prose-note li.task-list-item {
-  @apply list-none -ml-6 flex items-start gap-2;
-}
-.prose-note li.task-list-item input {
-  @apply mt-2 h-4 w-4 shrink-0 accent-accent-600;
-}
-.prose-note a {
-  @apply text-accent-700 underline decoration-accent-400/60 underline-offset-2 hover:decoration-accent-600 dark:text-accent-400;
-}
-.prose-note a.wikilink {
-  @apply no-underline font-medium text-accent-700 hover:underline dark:text-accent-400;
-}
-.prose-note span.wikilink-unresolved {
-  @apply text-ink-600 border-b border-dotted border-ink-400 dark:text-ink-300;
-}
-.prose-note blockquote {
-  @apply my-4 border-l-4 border-paper-300 pl-4 italic text-ink-600 dark:border-ink-600 dark:text-ink-300;
-}
-.prose-note .callout {
-  @apply my-4 rounded-lg border border-paper-300 bg-paper-100 p-3 not-italic text-ink-800 dark:border-ink-600 dark:bg-ink-700 dark:text-paper-100;
-}
-.prose-note .callout-title {
-  @apply mb-1 font-sans text-sm font-semibold uppercase tracking-wide;
-}
-.prose-note .callout-note .callout-title {
-  @apply text-accent-700 dark:text-accent-400;
-}
-.prose-note .callout-warning .callout-title,
-.prose-note .callout-caution .callout-title {
-  @apply text-amber-700 dark:text-amber-400;
-}
-.prose-note .callout-tip .callout-title,
-.prose-note .callout-info .callout-title {
-  @apply text-sky-700 dark:text-sky-400;
-}
-.prose-note code {
-  @apply rounded bg-paper-200 px-1 py-0.5 font-mono text-[0.85em] text-ink-800 dark:bg-ink-700 dark:text-paper-100;
-}
-.prose-note pre {
-  @apply my-4 overflow-x-auto rounded-lg bg-ink-800 p-3 text-sm text-paper-100 dark:bg-ink-900;
-}
-.prose-note pre code {
-  @apply bg-transparent p-0 text-inherit;
-}
-.prose-note table {
-  @apply my-4 w-full border-collapse font-sans text-sm;
-}
-.prose-note th,
-.prose-note td {
-  @apply border border-paper-200 px-2 py-1 text-left align-top dark:border-ink-700;
-}
-.prose-note th {
-  @apply bg-paper-100 font-semibold dark:bg-ink-700;
-}
-.prose-note hr {
-  @apply my-6 border-paper-200 dark:border-ink-700;
-}
-.prose-note img {
-  @apply max-w-full rounded;
-}
-
 @layer utilities {
-  .safe-bottom {
-    padding-bottom: env(safe-area-inset-bottom);
+  /* Reading typography for rendered note bodies. Long URLs and tokens wrap instead of widening
+   the page (a wider page makes iOS Safari zoom out and the layout stops short of the edge). */
+  .prose-note {
+    @apply max-w-2xl font-serif text-[1.05rem] leading-7 text-ink-800 dark:text-paper-100;
+    overflow-wrap: break-word;
   }
-  .safe-top {
-    padding-top: env(safe-area-inset-top);
+  .prose-note a,
+  .prose-note :not(pre) > code {
+    overflow-wrap: anywhere;
   }
-  /* Lifts something pinned to the bottom of the screen clear of the phone tab bar. */
-  .above-tabbar {
-    margin-bottom: var(--tabbar-space);
+  /* Tables scroll sideways inside their own box (NoteBody wraps each one). */
+  .prose-note .table-scroll {
+    @apply my-4 max-w-full overflow-x-auto;
   }
-  /* Phone bars: background edge to edge, content clear of a landscape notch. */
-  .safe-x {
-    padding-left: env(safe-area-inset-left);
-    padding-right: env(safe-area-inset-right);
+  .prose-note .table-scroll > table {
+    @apply my-0;
   }
-  .safe-x-4 {
-    padding-left: calc(1rem + env(safe-area-inset-left));
-    padding-right: calc(1rem + env(safe-area-inset-right));
+  .prose-note h1,
+  .prose-note h2,
+  .prose-note h3,
+  .prose-note h4 {
+    @apply mb-2 mt-7 font-sans font-semibold tracking-tight text-ink-900 dark:text-paper-50;
   }
-  /* Keyboard-shortcut hints (⌘K, Esc, /) mean nothing on a touch screen. */
-  @media (hover: none) and (pointer: coarse) {
-    .kbd-hint {
-      display: none !important;
-    }
+  .prose-note h1 {
+    @apply text-2xl;
+  }
+  .prose-note h2 {
+    @apply border-b border-paper-200 pb-1 text-xl dark:border-ink-700;
+  }
+  .prose-note h3 {
+    @apply text-lg;
+  }
+  .prose-note p {
+    @apply my-3;
+  }
+  .prose-note ul {
+    @apply my-3 list-disc pl-6;
+  }
+  .prose-note ol {
+    @apply my-3 list-decimal pl-6;
+  }
+  .prose-note li {
+    @apply my-1;
+  }
+  .prose-note li.task-list-item {
+    @apply list-none -ml-6 flex items-start gap-2;
+  }
+  .prose-note li.task-list-item input {
+    @apply mt-2 h-4 w-4 shrink-0 accent-accent-600;
+  }
+  .prose-note a {
+    @apply text-accent-700 underline decoration-accent-400/60 underline-offset-2 hover:decoration-accent-600 dark:text-accent-400;
+  }
+  .prose-note a.wikilink {
+    @apply no-underline font-medium text-accent-700 hover:underline dark:text-accent-400;
+  }
+  .prose-note span.wikilink-unresolved {
+    @apply text-ink-600 border-b border-dotted border-ink-400 dark:text-ink-300;
+  }
+  .prose-note blockquote {
+    @apply my-4 border-l-4 border-paper-300 pl-4 italic text-ink-600 dark:border-ink-600 dark:text-ink-300;
+  }
+  .prose-note .callout {
+    @apply my-4 rounded-lg border border-paper-300 bg-paper-100 p-3 not-italic text-ink-800 dark:border-ink-600 dark:bg-ink-700 dark:text-paper-100;
+  }
+  .prose-note .callout-title {
+    @apply mb-1 font-sans text-sm font-semibold uppercase tracking-wide;
+  }
+  .prose-note .callout-note .callout-title {
+    @apply text-accent-700 dark:text-accent-400;
+  }
+  .prose-note .callout-warning .callout-title,
+  .prose-note .callout-caution .callout-title {
+    @apply text-amber-700 dark:text-amber-400;
+  }
+  .prose-note .callout-tip .callout-title,
+  .prose-note .callout-info .callout-title {
+    @apply text-sky-700 dark:text-sky-400;
+  }
+  .prose-note code {
+    @apply rounded-sm bg-paper-200 px-1 py-0.5 font-mono text-[0.85em] text-ink-800 dark:bg-ink-700 dark:text-paper-100;
+  }
+  .prose-note pre {
+    @apply my-4 overflow-x-auto rounded-lg bg-ink-800 p-3 text-sm text-paper-100 dark:bg-ink-900;
+  }
+  .prose-note pre code {
+    @apply bg-transparent p-0 text-inherit;
+  }
+  .prose-note table {
+    @apply my-4 w-full border-collapse font-sans text-sm;
+  }
+  .prose-note th,
+  .prose-note td {
+    @apply border border-paper-200 px-2 py-1 text-left align-top dark:border-ink-700;
+  }
+  .prose-note th {
+    @apply bg-paper-100 font-semibold dark:bg-ink-700;
+  }
+  .prose-note hr {
+    @apply my-6 border-paper-200 dark:border-ink-700;
+  }
+  .prose-note img {
+    @apply max-w-full rounded-sm;
   }
 }

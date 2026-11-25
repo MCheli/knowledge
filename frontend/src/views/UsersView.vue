@@ -167,7 +167,7 @@ const closedRequests = computed(() => requests.value.filter((r) => r.status !== 
               </select>
               <input
                 v-model="draft(u.id).value"
-                class="input max-w-[14rem] py-1 text-sm"
+                class="input max-w-56 py-1 text-sm"
                 :placeholder="
                   draft(u.id).kind === 'map'
                     ? 'Map name, e.g. Vehicles'
@@ -257,7 +257,7 @@ const closedRequests = computed(() => requests.value.filter((r) => r.status !== 
               </select>
               <input
                 v-model="approval(r.id).value"
-                class="input max-w-[12rem] py-1 text-xs"
+                class="input max-w-48 py-1 text-xs"
                 :placeholder="approval(r.id).kind === 'map' ? 'Map name' : 'Folder'"
                 :list="approval(r.id).kind === 'map' ? 'map-names' : undefined"
                 required

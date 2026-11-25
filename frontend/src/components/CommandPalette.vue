@@ -78,7 +78,7 @@ defineExpose({ show })
           <input
             ref="input"
             v-model="query"
-            class="w-full border-b border-paper-200 bg-transparent px-4 py-3 text-base outline-none dark:border-ink-700"
+            class="w-full border-b border-paper-200 bg-transparent px-4 py-3 text-base outline-hidden dark:border-ink-700"
             type="search"
             :placeholder="placeholder"
             autocomplete="off"

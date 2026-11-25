@@ -34,5 +34,5 @@ export const icons = {
   signout: 'M15 4h4v16h-4M10 8l-4 4 4 4m-4-4h11',
 }
 
-/** The phone layout's media query: the negation of Tailwind's `md` (see tailwind.config.js). */
+/** The phone layout's media query: the negation of Tailwind's `md` (see src/assets/main.css). */
 export const PHONE_QUERY = 'not all and (min-width: 768px) and (min-height: 540px)'
