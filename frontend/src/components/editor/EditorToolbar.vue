@@ -55,7 +55,7 @@ function run(id) {
 
 <template>
   <div
-    class="editor-toolbar flex items-center gap-0.5 overflow-x-auto border-paper-200 bg-paper-50/95 px-2 py-1 backdrop-blur dark:border-ink-700 dark:bg-ink-900/95"
+    class="editor-toolbar flex items-center gap-0.5 overflow-x-auto border-paper-200 bg-paper-50/95 px-2 py-1 backdrop-blur-sm dark:border-ink-700 dark:bg-ink-900/95"
     :class="phone ? 'fixed inset-x-0 z-40 border-t safe-bottom' : 'rounded-lg border'"
     :style="phone ? { bottom: `max(${bottom}px, var(--tabbar-top))` } : undefined"
     role="toolbar"

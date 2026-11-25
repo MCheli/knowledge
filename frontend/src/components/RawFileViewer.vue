@@ -72,7 +72,7 @@ const transcriptDate = computed(() => {
     </div>
     <pre
       v-if="file.content != null"
-      class="card overflow-x-hidden whitespace-pre-wrap break-words p-3 font-mono text-xs leading-5 sm:text-sm"
+      class="card overflow-x-hidden whitespace-pre-wrap wrap-break-word p-3 font-mono text-xs leading-5 sm:text-sm"
       data-test="raw-content"
       >{{ file.content }}</pre>
     <p v-else-if="file.too_large" class="card text-sm muted">

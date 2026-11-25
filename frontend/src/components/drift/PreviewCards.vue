@@ -14,7 +14,7 @@ defineProps({
     name="preview"
     tag="div"
     class="pointer-events-none flex flex-col gap-3"
-    :class="large ? 'w-[26rem] max-w-[36vw]' : 'w-72 max-w-[80vw]'"
+    :class="large ? 'w-104 max-w-[36vw]' : 'w-72 max-w-[80vw]'"
   >
     <article
       v-for="n in nodes"

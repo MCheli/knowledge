@@ -220,6 +220,8 @@ function signOut() {
 </template>
 
 <style scoped>
+@reference '../assets/main.css';
+
 /* A floating bar: clear of the sides and the bottom (on top of the safe areas), one height for
    every page. --tabbar-* live in main.css so pages can leave room for it. */
 .tabbar,
@@ -284,7 +286,7 @@ function signOut() {
   @apply fixed inset-0 z-20 bg-ink-900/30;
 }
 /* The desktop layout has the sidebar instead. */
-@screen md {
+@variant md {
   .tabbar,
   .more-sheet,
   .tabbar-backdrop {

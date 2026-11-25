@@ -67,7 +67,7 @@ function sortBy(col) {
       <h3 class="font-sans text-sm font-semibold uppercase tracking-wide muted">
         {{ base.name || base.map_name }} · {{ rows.length }}
       </h3>
-      <input v-model="filter" class="input max-w-[12rem] py-1 text-sm" placeholder="Filter…" />
+      <input v-model="filter" class="input max-w-48 py-1 text-sm" placeholder="Filter…" />
     </div>
     <div class="overflow-x-auto rounded-lg border border-paper-200 dark:border-ink-700">
       <table class="w-full font-sans text-sm">

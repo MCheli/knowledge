@@ -64,7 +64,7 @@ defineExpose({ focus: () => input.value?.focus() })
         v-model="q"
         type="search"
         placeholder="Fly to a note…"
-        class="w-full bg-transparent text-sm text-white placeholder:text-white/40 focus:outline-none"
+        class="w-full bg-transparent text-sm text-white placeholder:text-white/40 focus:outline-hidden"
         autocomplete="off"
         enterkeyhint="go"
         @focus="open = results.length > 0"

@@ -44,7 +44,9 @@ const when = computed(() => props.note.date || props.note.updated)
 </template>
 
 <style scoped>
+@reference '../assets/main.css';
+
 .snippet :deep(mark) {
-  @apply rounded bg-amber-200/70 px-0.5 text-inherit dark:bg-amber-500/30;
+  @apply rounded-sm bg-amber-200/70 px-0.5 text-inherit dark:bg-amber-500/30;
 }
 </style>

@@ -53,7 +53,7 @@ function onKey(e) {
     </span>
     <input
       v-model="draft"
-      class="min-w-[8rem] flex-1 bg-transparent py-0.5 text-sm outline-none placeholder:text-ink-400"
+      class="min-w-32 flex-1 bg-transparent py-0.5 text-sm outline-hidden placeholder:text-ink-400"
       :placeholder="placeholder"
       :list="listId || undefined"
       autocomplete="off"

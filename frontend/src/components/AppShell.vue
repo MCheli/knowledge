@@ -106,10 +106,10 @@ function signOut() {
     </aside>
 
     <!-- overflow-x: clip keeps a stray wide element from widening the whole page. -->
-    <main class="min-w-0 flex-1 [overflow-x:clip]">
+    <main class="min-w-0 flex-1 overflow-x-clip">
       <!-- Phone top bar -->
       <div
-        class="safe-x-4 sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-paper-200 bg-paper-50/95 py-2 backdrop-blur safe-top md:hidden dark:border-ink-700 dark:bg-ink-900/95"
+        class="safe-x-4 sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-paper-200 bg-paper-50/95 py-2 backdrop-blur-sm safe-top md:hidden dark:border-ink-700 dark:bg-ink-900/95"
         data-bar="top"
       >
         <RouterLink to="/" class="flex min-w-0 items-center gap-2 font-semibold">

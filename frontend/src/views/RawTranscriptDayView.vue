@@ -146,7 +146,7 @@ useSwipe(page, { onLeft: () => go(data.value?.next), onRight: () => go(data.valu
             >
           </span>
           <span
-            class="col-span-2 block whitespace-pre-wrap break-words text-sm leading-6 sm:col-span-1"
+            class="col-span-2 block whitespace-pre-wrap wrap-break-word text-sm leading-6 sm:col-span-1"
             >{{ l.text }}</span
           >
         </li>
