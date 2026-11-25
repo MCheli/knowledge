@@ -3,6 +3,27 @@
 @tailwind utilities;
 
 @layer base {
+  /* The phone tab bar (PhoneTabBar.vue): its height and its gap from the screen edges, and how
+     much room pages leave for it at the bottom. Zero in the desktop layout. */
+  :root {
+    --tabbar-h: 4rem;
+    --tabbar-inset-x: 12px;
+    --tabbar-inset-b: 8px;
+    /* From the bottom of the screen to the top of the bar. */
+    --tabbar-top: calc(env(safe-area-inset-bottom) + var(--tabbar-inset-b) + var(--tabbar-h));
+    --tabbar-space: calc(var(--tabbar-top) + 0.75rem);
+  }
+  @media (max-height: 539px) {
+    :root {
+      --tabbar-h: 3.5rem;
+    }
+  }
+  @screen md {
+    :root {
+      --tabbar-top: 0px;
+      --tabbar-space: 0px;
+    }
+  }
   /* App-like touch: no double-tap zoom (and no tap delay), no rubber-banding of the whole
      page (scroll boxes keep their own momentum), no grey flash on tap. Drift's canvases set
      touch-action: none themselves, so pinch and drag still reach them. */
@@ -83,7 +104,7 @@
     @apply mx-auto w-full min-w-0 max-w-5xl pt-4;
     padding-left: calc(1rem + env(safe-area-inset-left));
     padding-right: calc(1rem + env(safe-area-inset-right));
-    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--tabbar-space) + 1rem);
   }
   @media (min-width: 640px) {
     .page {
@@ -215,6 +236,10 @@
   }
   .safe-top {
     padding-top: env(safe-area-inset-top);
+  }
+  /* Lifts something pinned to the bottom of the screen clear of the phone tab bar. */
+  .above-tabbar {
+    margin-bottom: var(--tabbar-space);
   }
   /* Phone bars: background edge to edge, content clear of a landscape notch. */
   .safe-x {

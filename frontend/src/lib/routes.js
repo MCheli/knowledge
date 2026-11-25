@@ -29,6 +29,7 @@ export function diaryDateFromPath(path) {
 export function navSectionFor(routeName) {
   switch (routeName) {
     case 'home':
+    case 'drift':
     case 'search':
     case 'explore':
     case 'users':

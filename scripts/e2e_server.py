@@ -43,6 +43,10 @@ defaults = {
     "KNOWLEDGE_ALLOWED_ORIGINS": f"http://127.0.0.1:{port}",
     "KNOWLEDGE_GOOGLE_CLIENT_ID": "",
     "KNOWLEDGE_GOOGLE_CLIENT_SECRET": "",
+    # The Raw area and the editor are switched on so the phone checks can visit them. Nothing
+    # listens at this basic-memory URL: the e2e tests open the editor but never save.
+    "KNOWLEDGE_RAW_DIR": str(ROOT / "tests" / "fixtures" / "raw"),
+    "KNOWLEDGE_BASIC_MEMORY_URL": "http://127.0.0.1:9/mcp",
 }
 for key, value in defaults.items():
     os.environ.setdefault(key, value)

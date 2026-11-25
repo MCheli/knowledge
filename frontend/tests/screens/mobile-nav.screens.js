@@ -56,5 +56,11 @@ for (const size of SIZES) {
     await shot('home')
 
     if (await openMore(page)) await shot('more')
+
+    // Drift, with the same tab bar as every other page.
+    await page.goto('/drift')
+    await page.locator('.drift-root canvas').waitFor()
+    await page.waitForTimeout(2500)
+    await shot('drift')
   })
 }
