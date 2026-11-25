@@ -27,6 +27,8 @@ const MORE = {
     ['Maps', /\/maps$/],
     ['Explore', /\/explore$/],
     ['Users', /\/users$/],
+    ['Raw files', /\/raw$/],
+    ['New note', /\/new$/],
   ],
   viewer: [
     ['Maps', /\/maps$/],
@@ -85,15 +87,19 @@ function expectPhoneLayout(m) {
   expect(m.bodyScrollWidth).toBeLessThanOrEqual(m.innerWidth)
   expect(m.pageOverflow).toBeLessThanOrEqual(0)
   expect(m.sidebarShown).toBe(false)
-  // Header, content and tab bar each run edge to edge (their padding absorbs the safe areas).
-  for (const bar of [m.top, m.main, m.bottom]) {
+  // Header and content run edge to edge (their padding absorbs the safe areas).
+  for (const bar of [m.top, m.main]) {
     expect(bar).not.toBeNull()
     expect(bar.left).toBeLessThanOrEqual(0.5)
     expect(bar.width).toBeGreaterThanOrEqual(m.innerWidth - m.insets - 0.5)
     expect(bar.right).toBeLessThanOrEqual(m.innerWidth + 0.5)
   }
   expect(m.page.width).toBeLessThanOrEqual(m.innerWidth)
-  expect(m.bottom.bottom).toBeLessThanOrEqual(m.innerHeight + 0.5)
+  // The tab bar floats: inset at least 12 px from the sides, above the bottom edge.
+  expect(m.bottom).not.toBeNull()
+  expect(m.bottom.left).toBeGreaterThanOrEqual(12)
+  expect(m.bottom.right).toBeLessThanOrEqual(m.innerWidth - 12)
+  expect(m.bottom.bottom).toBeLessThan(m.innerHeight)
   // Four tabs and More, all on screen.
   expect(m.tabs.map((t) => t.text)).toEqual(['Home', 'Drift', 'Search', 'Diary', 'More'])
   for (const t of m.tabs) {
@@ -142,8 +148,6 @@ async function expectAllReachable(page, role) {
     await expect(tab).toBeInViewport()
     await tab.click()
     await expect(page).toHaveURL(url)
-    // Drift is full screen with its own way back.
-    if (label === 'Drift') await page.locator('[data-action="drift-back"]').click()
   }
   for (const [label, url] of MORE[role]) {
     await page.locator('[data-action="more-tab"]').click()
@@ -206,13 +210,13 @@ test('rotating from portrait to landscape reflows: nothing stays clipped', async
   expectPhoneLayout(await layout(page))
 
   await page.setViewportSize({ width: 844, height: 390 })
-  await expect.poll(async () => (await layout(page)).bottom?.width).toBeGreaterThan(800)
+  await expect.poll(async () => (await layout(page)).top?.width).toBeGreaterThan(800)
   expectPhoneLayout(await layout(page))
   await expectLongMetadataAsBlock(page)
 
   // And back again.
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect.poll(async () => (await layout(page)).bottom?.width).toBeLessThan(400)
+  await expect.poll(async () => (await layout(page)).top?.width).toBeLessThan(400)
   expectPhoneLayout(await layout(page))
 })
 

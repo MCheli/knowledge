@@ -5,6 +5,7 @@ import * as editorApi from '@/api/editor'
 import { useNotesStore } from '@/stores/notes'
 import { noteRoute } from '@/lib/routes'
 import { editorBody, touchUpdated } from '@/lib/frontMatter'
+import { PHONE_QUERY } from '@/lib/nav'
 import MarkdownEditor from '@/components/editor/MarkdownEditor.vue'
 import EditorToolbar from '@/components/editor/EditorToolbar.vue'
 import PropertiesPanel from '@/components/editor/PropertiesPanel.vue'
@@ -37,7 +38,7 @@ const dirty = computed(
 )
 
 function detectPhone() {
-  phone.value = window.matchMedia?.('(max-width: 767px)').matches ?? false
+  phone.value = window.matchMedia?.(PHONE_QUERY).matches ?? false
 }
 
 async function load() {
@@ -207,7 +208,11 @@ watch(() => props.path, load)
           />
         </div>
         <EditorToolbar v-if="!phone" :editor="editor" class="mt-3" />
-        <div class="min-h-0 flex-1 overflow-hidden" :class="phone ? 'pb-14' : 'mt-2'">
+        <!-- On a phone, room for the formatting toolbar and the tab bar below it. -->
+        <div
+          class="min-h-0 flex-1 overflow-hidden"
+          :class="phone ? 'pb-[calc(var(--tabbar-top)+3.5rem)]' : 'mt-2'"
+        >
           <MarkdownEditor ref="editor" v-model="body" class="h-full" autofocus @save="save()" />
         </div>
       </div>

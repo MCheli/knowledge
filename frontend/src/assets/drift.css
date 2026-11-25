@@ -4,6 +4,12 @@
   color: #fff;
   -webkit-font-smoothing: antialiased;
 }
+/* Drift's own bottom controls sit just above the phone tab bar; without one (desktop) they keep
+   clear of the home indicator instead. */
+.drift-bottom-bar {
+  bottom: var(--tabbar-space, 0px);
+  padding-bottom: max(0.75rem, calc(env(safe-area-inset-bottom) - var(--tabbar-space, 0px)));
+}
 .drift-root canvas {
   display: block;
   outline: none;

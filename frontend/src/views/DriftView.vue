@@ -344,7 +344,7 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
     <div
       class="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-3 p-3 safe-top sm:p-4"
     >
-      <!-- The way out: Drift has no app shell, so this is the only navigation on a phone. -->
+      <!-- The way out: Drift has no app shell (on a phone the tab bar is still there). -->
       <RouterLink
         to="/"
         class="drift-panel pointer-events-auto flex shrink-0 items-center gap-1.5 rounded-full py-1.5 pl-2 pr-3 text-sm text-white/85 hover:text-white"
@@ -386,7 +386,7 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
       <div
         v-if="showFilters && data.graph.value"
         class="pointer-events-none absolute z-10"
-        :class="narrow ? 'inset-x-3 bottom-20' : 'right-4 top-16'"
+        :class="narrow ? 'above-tabbar inset-x-3 bottom-20' : 'right-4 top-16'"
       >
         <FilterPanel
           :facets="facets"
@@ -411,7 +411,7 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
       <div
         v-if="data.selected.value"
         class="pointer-events-none absolute z-10"
-        :class="narrow ? 'inset-x-3 bottom-20' : 'bottom-16 right-4'"
+        :class="['above-tabbar', narrow ? 'inset-x-3 bottom-20' : 'bottom-16 right-4']"
       >
         <NodeCard
           :node="data.selected.value"
@@ -422,13 +422,16 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
     </Transition>
 
     <!-- Drift previews -->
-    <div v-if="drifting" class="pointer-events-none absolute bottom-16 left-4 z-10 hidden sm:block">
+    <div
+      v-if="drifting"
+      class="pointer-events-none above-tabbar absolute bottom-16 left-4 z-10 hidden sm:block"
+    >
       <PreviewCards :nodes="previews" />
     </div>
 
     <!-- Bottom bar -->
     <div
-      class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 p-3 safe-bottom sm:p-4"
+      class="pointer-events-none drift-bottom-bar absolute inset-x-0 flex flex-wrap items-end justify-between gap-2 p-3 sm:p-4"
     >
       <div class="pointer-events-auto flex flex-wrap items-center gap-1.5">
         <FlightPicker
@@ -542,13 +545,13 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
     </div>
     <p
       v-if="sceneError"
-      class="pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 text-xs text-white/50"
+      class="pointer-events-none above-tabbar absolute bottom-20 left-1/2 -translate-x-1/2 text-xs text-white/50"
     >
       {{ sceneError }}
     </p>
     <p
       v-if="data.graph.value && !drifting && !data.selected.value && !narrow"
-      class="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 text-xs text-white/35"
+      class="pointer-events-none above-tabbar absolute bottom-16 left-1/2 -translate-x-1/2 text-xs text-white/35"
     >
       drag to orbit · scroll to zoom · click a note · <kbd>/</kbd> search · <kbd>d</kbd> flight
       on/off

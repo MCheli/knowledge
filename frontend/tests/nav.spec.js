@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { routes } from '@/router'
 import { useAuthStore } from '@/stores/auth'
-import AppShell from '@/components/AppShell.vue'
+import { Shell } from './helpers/shell'
 import HomeView from '@/views/HomeView.vue'
 
 vi.mock('@/api/notes', () => ({
@@ -33,7 +33,7 @@ async function mountShell({ role = 'viewer' } = {}) {
   const router = testRouter()
   await router.push('/')
   await router.isReady()
-  const wrapper = mount(AppShell, {
+  const wrapper = mount(Shell, {
     global: { plugins: [pinia, router] },
     slots: { default: '<p>page</p>' },
   })
@@ -112,7 +112,7 @@ describe('main navigation', () => {
     const router = testRouter()
     await router.push('/')
     await router.isReady()
-    const wrapper = mount(AppShell, {
+    const wrapper = mount(Shell, {
       global: { plugins: [pinia, router] },
       slots: { default: '<p>page</p>' },
     })
