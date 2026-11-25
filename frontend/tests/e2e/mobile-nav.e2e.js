@@ -190,7 +190,7 @@ for (const size of [...PORTRAIT, ...LANDSCAPE]) {
     await expectAllReachable(page, 'owner')
     // Home fits too.
     await page.goto('/')
-    await expect(page.locator('[data-action="open-drift"]')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Recently changed' })).toBeVisible()
     expectPhoneLayout(await layout(page))
   })
 }

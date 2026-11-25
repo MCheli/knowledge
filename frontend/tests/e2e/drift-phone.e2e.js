@@ -61,7 +61,7 @@ test('a signed-in phone opens /drift directly', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('Drift is second in the bottom bar and the Home page has an Open Drift card', async ({
+test('Drift is second in the bottom bar; the Home page starts with Recently changed', async ({
   page,
 }) => {
   await page.goto('/login')
@@ -74,11 +74,10 @@ test('Drift is second in the bottom bar and the Home page has an Open Drift card
   await expect(page).toHaveURL(/\/drift$/)
 
   await page.goto('/')
-  const card = page.locator('[data-action="open-drift"]')
-  await expect(card).toBeVisible()
-  const box = await card.boundingBox()
+  const first = page.locator('main section h2').first()
+  await expect(first).toHaveText(/Recently changed/i)
+  const box = await first.boundingBox()
   const viewport = page.viewportSize()
   expect(box.y + box.height).toBeLessThan(viewport.height) // near the top, no scrolling needed
-  await card.click()
-  await expect(page).toHaveURL(/\/drift$/)
+  await expect(page.locator('[data-action="open-drift"]')).toHaveCount(0)
 })
