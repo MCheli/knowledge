@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import * as notesApi from '@/api/notes'
+import { navigatingTo } from '@/router'
 import { useNoteLinks } from '@/composables/useNoteLinks'
 import PageHeader from '@/components/PageHeader.vue'
 import HeatMap from '@/components/HeatMap.vue'
@@ -27,8 +28,21 @@ async function load(y) {
   }
 }
 
+// Once the user is leaving (a tab tapped before the calendar loaded, even before this page had
+// mounted), don't put ?year= in the URL: that replace would cancel their navigation and pull
+// them back here.
+let leaving = false
+onBeforeRouteLeave(() => {
+  leaving = true
+})
+function navigatingAway() {
+  const to = navigatingTo()
+  return leaving || (!!to && to.name !== 'diary')
+}
+
 onMounted(() => load(route.query.year ? Number(route.query.year) : undefined))
 watch(year, (y) => {
+  if (navigatingAway()) return
   if (y && String(route.query.year || '') !== String(y)) {
     router.replace({ name: 'diary', query: { year: y } })
   }

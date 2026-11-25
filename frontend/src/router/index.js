@@ -94,7 +94,23 @@ export const routes = [
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
+// Where the router is heading while a navigation is still resolving (guards, lazy page chunks),
+// or null. A page that rewrites its own URL checks it, so it doesn't cancel the user's tap.
+let pendingTo = null
+export function navigatingTo() {
+  return pendingTo
+}
+
 export function installGuards(router) {
+  router.beforeEach((to) => {
+    pendingTo = to
+  })
+  router.afterEach(() => {
+    pendingTo = null
+  })
+  router.onError(() => {
+    pendingTo = null
+  })
   router.beforeEach(async (to) => {
     // The kiosk has no session cookie; probing /api/me would only fail.
     if (to.meta.kiosk) return true

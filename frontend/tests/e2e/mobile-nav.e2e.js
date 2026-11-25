@@ -237,6 +237,42 @@ test('long metadata is a block on desktop too', async ({ page }) => {
   expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth)
 })
 
+test('leaving Diary before its calendar loads is not undone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await devLogin(page)
+  // The race on a slow phone: the calendar answers while the tap on Maps is still navigating
+  // (its page chunk still loading). Hold both, then let the calendar through first.
+  const gate = () => {
+    let open
+    const p = new Promise((resolve) => (open = resolve))
+    return { p, open }
+  }
+  const calendar = gate()
+  const mapsChunk = gate()
+  let mapsRequested = false
+  await page.route('**/api/diary/calendar**', async (route) => {
+    await calendar.p
+    await route.continue()
+  })
+  await page.route('**/assets/MapsView-*.js', async (route) => {
+    mapsRequested = true
+    await mapsChunk.p
+    await route.continue()
+  })
+  await page.locator('[data-bar="bottom"] a', { hasText: 'Diary' }).click()
+  await expect(page).toHaveURL(/\/diary$/)
+  await page.locator('[data-action="more-tab"]').click()
+  await page.locator('[data-sheet="more"] a', { hasText: 'Maps' }).click()
+  await expect.poll(() => mapsRequested).toBe(true)
+  calendar.open()
+  await page.waitForResponse('**/api/diary/calendar**')
+  await page.waitForTimeout(300)
+  mapsChunk.open()
+  await expect(page).toHaveURL(/\/maps$/)
+  await page.waitForTimeout(800)
+  await expect(page).toHaveURL(/\/maps$/)
+})
+
 test('the login page has no sideways overflow on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 })
   await page.goto('/login')
