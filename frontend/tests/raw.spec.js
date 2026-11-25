@@ -103,15 +103,15 @@ describe('the Raw files link', () => {
 
   const owner = { role: 'owner', email: 'o@example.com', raw_enabled: true }
 
-  it('sits at the bottom of the sidebar and in the phone menu for the owner', async () => {
+  it('sits at the bottom of the sidebar and in the phone More sheet for the owner', async () => {
     const { wrapper } = await shellFor(owner)
     expect(wrapper.findAll('aside [data-action="raw-files"]')).toHaveLength(1)
     // Not in the main nav or the bottom tab bar.
     expect(wrapper.find('aside nav').text()).not.toContain('Raw')
-    expect(wrapper.find('nav.fixed').text()).not.toContain('Raw')
-    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
-    await wrapper.find('[data-action="phone-menu"]').trigger('click')
-    expect(wrapper.find('[role="menu"] [data-action="raw-files"]').exists()).toBe(true)
+    expect(wrapper.find('[data-bar="bottom"]').text()).not.toContain('Raw')
+    expect(wrapper.find('[data-sheet="more"]').exists()).toBe(false)
+    await wrapper.find('[data-action="more-tab"]').trigger('click')
+    expect(wrapper.find('[data-sheet="more"] [data-action="raw-files"]').exists()).toBe(true)
   })
 
   it.each([
@@ -121,7 +121,7 @@ describe('the Raw files link', () => {
     ['the owner without the raw mount', { role: 'owner', raw_enabled: false }],
   ])('is hidden from %s, and /raw redirects home', async (_label, user) => {
     const { wrapper, router } = await shellFor(user)
-    await wrapper.find('[data-action="phone-menu"]').trigger('click')
+    await wrapper.find('[data-action="more-tab"]').trigger('click')
     expect(wrapper.find('[data-action="raw-files"]').exists()).toBe(false)
     for (const path of ['/raw', '/raw/file?path=notes/readme.txt', '/raw/transcripts/2026-11-20']) {
       await router.push(path)

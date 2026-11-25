@@ -3,6 +3,16 @@ export default {
   content: ['./index.html', './src/**/*.{vue,js}'],
   darkMode: 'class',
   theme: {
+    // `md` is the switch from the phone layout (top bar + bottom tabs) to the desktop sidebar.
+    // It also needs some height, so a phone turned sideways (844x390, 932x430) keeps the phone
+    // layout instead of a sidebar that is cut off at the bottom.
+    screens: {
+      sm: '640px',
+      md: { raw: '(min-width: 768px) and (min-height: 540px)' },
+      lg: '1024px',
+      xl: '1280px',
+      '2xl': '1536px',
+    },
     extend: {
       colors: {
         // Calm paper/ink palette; note-type colours live in src/lib/noteTypes.js.

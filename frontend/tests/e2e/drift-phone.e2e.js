@@ -68,8 +68,8 @@ test('Drift is second in the bottom bar and the Home page has an Open Drift card
   await devLogin(page)
   await expect(page).toHaveURL(/\/$/)
 
-  const bottomBar = page.locator('nav.fixed a')
-  await expect(bottomBar).toHaveText(['Home', 'Drift', 'Search', 'Maps', 'Diary', 'Explore'])
+  const bottomBar = page.locator('[data-bar="bottom"] a')
+  await expect(bottomBar).toHaveText(['Home', 'Drift', 'Search', 'Diary'])
   await bottomBar.nth(1).click()
   await expect(page).toHaveURL(/\/drift$/)
 

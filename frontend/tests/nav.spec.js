@@ -55,16 +55,35 @@ describe('main navigation', () => {
     expect(links[1].find('svg path').exists()).toBe(true) // it has an icon like the others
   })
 
-  it('lists Drift second in the phone bottom bar too, with the same label and icon', async () => {
+  it('keeps four tabs and More in the phone bottom bar, Drift second with the same icon', async () => {
     const { wrapper } = await mountShell()
-    const bottom = wrapper.findAll('nav.fixed a')
-    expect(labels(bottom)).toEqual(['Home', 'Drift', 'Search', 'Maps', 'Diary', 'Explore'])
+    const bottom = wrapper.findAll('[data-bar="bottom"] a')
+    expect(labels(bottom)).toEqual(['Home', 'Drift', 'Search', 'Diary'])
+    expect(wrapper.find('[data-bar="bottom"] [data-action="more-tab"]').text()).toBe('More')
     expect(bottom[1].attributes('href')).toBe('/drift')
     const sidebarIcon = wrapper.findAll('aside nav a')[1].find('svg path').attributes('d')
     expect(bottom[1].find('svg path').attributes('d')).toBe(sidebarIcon)
   })
 
-  it('keeps Users desktop-only for the owner, after the shared items', async () => {
+  it('puts the other sections, theme and account in the More sheet for a viewer', async () => {
+    const { wrapper, router } = await mountShell()
+    expect(wrapper.find('[data-sheet="more"]').exists()).toBe(false)
+    await wrapper.find('[data-action="more-tab"]').trigger('click')
+    const sheet = wrapper.find('[data-sheet="more"]')
+    expect(labels(sheet.findAll('nav a'))).toEqual(['Maps', 'Explore', 'Request edit access'])
+    expect(sheet.find('[data-action="theme-toggle"]').exists()).toBe(true)
+    expect(sheet.text()).toContain('someone@example.com')
+    expect(sheet.find('[data-action="sign-out"]').exists()).toBe(true)
+    // Owner-only places stay hidden.
+    expect(sheet.text()).not.toContain('Users')
+    expect(sheet.find('[data-action="raw-files"]').exists()).toBe(false)
+    // Following a link closes the sheet.
+    await router.push('/explore')
+    await flushPromises()
+    expect(wrapper.find('[data-sheet="more"]').exists()).toBe(false)
+  })
+
+  it('keeps Users after the shared items for the owner: sidebar, and More on a phone', async () => {
     const { wrapper } = await mountShell({ role: 'owner' })
     expect(labels(wrapper.findAll('aside nav a'))).toEqual([
       'Home',
@@ -75,7 +94,35 @@ describe('main navigation', () => {
       'Explore',
       'Users',
     ])
-    expect(labels(wrapper.findAll('nav.fixed a'))).not.toContain('Users')
+    expect(labels(wrapper.findAll('[data-bar="bottom"] a'))).not.toContain('Users')
+    await wrapper.find('[data-action="more-tab"]').trigger('click')
+    expect(labels(wrapper.findAll('[data-sheet="more"] nav a'))).toEqual([
+      'Maps',
+      'Explore',
+      'Users',
+    ])
+  })
+
+  it('shows New note as an icon in the phone top bar and in More for an editor', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const auth = useAuthStore()
+    auth.initialized = true
+    auth.user = { email: 'e@example.com', role: 'editor', can_edit: true, editor_enabled: true }
+    const router = testRouter()
+    await router.push('/')
+    await router.isReady()
+    const wrapper = mount(AppShell, {
+      global: { plugins: [pinia, router] },
+      slots: { default: '<p>page</p>' },
+    })
+    const top = wrapper.find('[data-bar="top"] [data-action="new-note"]')
+    expect(top.attributes('aria-label')).toBe('New note')
+    expect(top.text()).toBe('')
+    expect(wrapper.find('[data-bar="top"]').text()).not.toMatch(/Light|Dark/)
+    await wrapper.find('[data-action="more-tab"]').trigger('click')
+    expect(wrapper.find('[data-sheet="more"] [data-action="more-new-note"]').exists()).toBe(true)
+    expect(wrapper.find('[data-sheet="more"]').text()).not.toContain('Request edit access')
   })
 
   it('offers an Open Drift card near the top of the Home page', async () => {
