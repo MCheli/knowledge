@@ -551,7 +551,7 @@ const legend = computed(() => facets.value.types.filter((t) => t.value !== 'diar
     </p>
     <p
       v-if="data.graph.value && !drifting && !data.selected.value && !narrow"
-      class="pointer-events-none above-tabbar absolute bottom-16 left-1/2 -translate-x-1/2 text-xs text-white/35"
+      class="kbd-hint pointer-events-none above-tabbar absolute bottom-16 left-1/2 -translate-x-1/2 text-xs text-white/35"
     >
       drag to orbit · scroll to zoom · click a note · <kbd>/</kbd> search · <kbd>d</kbd> flight
       on/off

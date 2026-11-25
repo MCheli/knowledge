@@ -85,6 +85,9 @@ async function devLogin() {
           type="email"
           placeholder="you@example.com"
           autocomplete="email"
+          autocapitalize="off"
+          autocorrect="off"
+          enterkeyhint="go"
           required
         />
         <button

@@ -10,6 +10,9 @@ const open = ref(false)
 const input = ref(null)
 const active = ref(-1)
 const { query, results, loading } = useSearch({ limit: 10 })
+// No shortcut hint in the placeholder on a touch screen (the help line hides by CSS).
+const touch = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches
+const placeholder = touch ? 'Search notes…' : 'Search notes… (⌘K)'
 
 function show() {
   open.value = true
@@ -65,7 +68,7 @@ defineExpose({ show })
     <Transition name="fade">
       <div
         v-if="open"
-        class="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-3 pt-[12vh]"
+        class="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-3 pt-[12dvh]"
         @click.self="hide"
       >
         <div
@@ -76,18 +79,20 @@ defineExpose({ show })
             ref="input"
             v-model="query"
             class="w-full border-b border-paper-200 bg-transparent px-4 py-3 text-base outline-none dark:border-ink-700"
-            placeholder="Search notes… (⌘K)"
+            type="search"
+            :placeholder="placeholder"
             autocomplete="off"
+            enterkeyhint="search"
             @keydown="onInputKey"
           />
-          <div class="max-h-[60vh] overflow-y-auto p-2">
+          <div class="max-h-[60dvh] overflow-y-auto p-2">
             <SearchResults
               :results="results"
               :loading="loading"
               :query="query"
               :active-index="active"
             />
-            <p v-if="!query" class="px-2 py-3 text-xs muted">
+            <p v-if="!query" class="kbd-hint px-2 py-3 text-xs muted">
               Type to search titles, aliases and text. ↑↓ to choose, Enter to open, Esc to close.
             </p>
           </div>

@@ -19,6 +19,9 @@ export default defineConfig({
   projects: [
     { name: 'iphone-webkit', use: { ...devices['iPhone 14'] } },
     { name: 'iphone-chromium', use: { ...devices['iPhone 14'], browserName: 'chromium' } },
+    // The web app checks also on the newest and the smallest supported iPhone.
+    { name: 'iphone15pro-webkit', testMatch: 'app-feel.e2e.js', use: devices['iPhone 15 Pro'] },
+    { name: 'iphonese-webkit', testMatch: 'app-feel.e2e.js', use: devices['iPhone SE'] },
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined

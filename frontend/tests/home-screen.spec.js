@@ -35,12 +35,27 @@ describe('home screen web app', () => {
 
   it('links the manifest, the favicon and a 180px apple-touch-icon', () => {
     expect(indexHtml).toContain('<link rel="manifest" href="/manifest.webmanifest" />')
-    expect(indexHtml).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png" />')
+    expect(indexHtml).toContain(
+      '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />'
+    )
     expect(existsSync(path.join(publicDir, 'favicon.svg'))).toBe(true)
     expect(pngSize(path.join(publicDir, 'apple-touch-icon.png'))).toEqual([180, 180])
   })
 
-  it('declares the theme colour that the manifest uses', () => {
-    expect(indexHtml).toContain(`<meta name="theme-color" content="${manifest.theme_color}" />`)
+  it('declares light and dark theme colours, the light one the manifest uses', () => {
+    expect(indexHtml).toContain(
+      `<meta name="theme-color" content="${manifest.theme_color}" media="(prefers-color-scheme: light)" />`
+    )
+    expect(indexHtml).toMatch(
+      /<meta name="theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: dark\)" \/>/
+    )
+  })
+
+  it('stops focus zoom without turning off pinch zoom, and loads the theme from a file', () => {
+    expect(indexHtml).toContain('maximum-scale=1')
+    expect(indexHtml).not.toContain('user-scalable')
+    // The CSP (script-src 'self') blocks inline scripts.
+    expect(indexHtml).not.toMatch(/<script>/)
+    expect(existsSync(path.join(publicDir, 'theme-init.js'))).toBe(true)
   })
 })
