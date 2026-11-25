@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import * as rawApi from '@/api/raw'
 import { useAsync } from '@/composables/useAsync'
 import { useSwipe } from '@/composables/useSwipe'
-import { filterLines, roomColours } from '@/lib/raw'
+import { filterLines, rawLink, roomColours } from '@/lib/raw'
 import { longDate } from '@/lib/format'
 
 const props = defineProps({ date: { type: String, required: true } })
@@ -77,11 +77,7 @@ useSwipe(page, { onLeft: () => go(data.value?.next), onRight: () => go(data.valu
       <div class="flex flex-wrap items-end justify-between gap-2">
         <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ longDate(date) }}</h1>
         <div class="flex items-center gap-1 text-sm">
-          <RouterLink
-            :to="{ name: 'raw-file', query: { path: data.path } }"
-            class="btn-ghost px-2 py-1"
-            >Raw text</RouterLink
-          >
+          <RouterLink :to="rawLink(data.path)" class="btn-ghost px-2 py-1">Raw text</RouterLink>
           <a
             :href="rawApi.downloadUrl(data.path)"
             class="btn-ghost px-2 py-1"

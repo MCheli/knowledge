@@ -62,12 +62,8 @@ export const routes = [
     component: () => import('@/views/RawView.vue'),
     meta: { owner: true, raw: true },
   },
-  {
-    path: '/raw/file',
-    name: 'raw-file',
-    component: () => import('@/views/RawFileView.vue'),
-    meta: { owner: true, raw: true },
-  },
+  // Files open at /raw?path=<file> too; older /raw/file links land there.
+  { path: '/raw/file', redirect: (to) => ({ name: 'raw', query: to.query }) },
   {
     path: '/raw/transcripts',
     name: 'raw-transcripts',

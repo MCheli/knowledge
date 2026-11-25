@@ -13,6 +13,19 @@ export function formatBytes(n) {
   return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`
 }
 
+/**
+ * The route of a raw folder or file: /raw?path=<path> for both ("" is the top of the area).
+ * vue-router encodes the value, so spaces, &, # and + survive the round trip.
+ */
+export function rawLink(path = '') {
+  return { name: 'raw', query: path ? { path } : {} }
+}
+
+/** The absolute, shareable URL of a raw folder or file. */
+export function rawShareUrl(router, path, origin = window.location.origin) {
+  return new URL(router.resolve(rawLink(path)).href, origin).href
+}
+
 const p = (n) => String(n).padStart(2, '0')
 
 /**

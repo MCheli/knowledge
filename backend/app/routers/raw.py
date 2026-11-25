@@ -60,7 +60,11 @@ def _call(fn, *args, **kwargs):
 
 @router.get("/raw/list")
 def raw_list(path: str = "", roots: raw.Roots = Depends(raw_root)):
-    """A folder's entries (folders first), its breadcrumbs, and whether transcripts exist."""
+    """A folder's entries (folders first), its breadcrumbs, and whether transcripts exist.
+
+    A path naming a file answers with that file instead (kind "file", the /raw/file shape), so a
+    /raw?path= link opens files and folders alike.
+    """
     return _call(raw.list_dir, roots, path)
 
 

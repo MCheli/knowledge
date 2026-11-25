@@ -183,8 +183,12 @@ def _entry(name: str, path: str, child: Path) -> dict[str, Any] | None:
 
 
 def list_dir(roots: Roots, rel: str | None) -> dict[str, Any]:
+    """A folder's listing (kind "dir"), or, when rel names a file, that file (kind "file"), so
+    one link shape (/raw?path=...) opens either."""
     where = resolve(roots, rel)
     clean = where.rel
+    if where.path.is_file():
+        return {"kind": "file", **_file_details(where)}
     if not where.path.is_dir():
         raise RawError(clean)
     entries: list[dict[str, Any]] = []
@@ -203,6 +207,7 @@ def list_dir(roots: Roots, rel: str | None) -> dict[str, Any]:
                 entries.append(item)
     entries.sort(key=lambda e: (e["kind"] != "dir", e["name"].lower()))
     return {
+        "kind": "dir",
         "path": clean,
         "breadcrumbs": breadcrumbs(clean),
         "entries": entries,
@@ -212,9 +217,13 @@ def list_dir(roots: Roots, rel: str | None) -> dict[str, Any]:
 
 def read_file(roots: Roots, rel: str | None) -> dict[str, Any]:
     where = resolve(roots, rel)
+    if not where.path.is_file():
+        raise RawError(where.rel)
+    return _file_details(where)
+
+
+def _file_details(where: Located) -> dict[str, Any]:
     target, clean = where.path, where.rel
-    if not target.is_file():
-        raise RawError(clean)
     stat = target.stat()
     out: dict[str, Any] = {
         "path": clean,

@@ -19,6 +19,8 @@ RAW_REQUESTS = [
     ("/api/raw/list", {}),
     ("/api/raw/list", {"path": "house-transcripts"}),
     ("/api/raw/file", {"path": "notes/readme.txt"}),
+    ("/api/raw/list", {"path": "notes/readme.txt"}),  # a file link: /raw?path=<file>
+    ("/api/raw/list", {"path": "one-off/2026-11-20 tea & toast #2+jam.md"}),
     ("/api/raw/download", {"path": "notes/readme.txt"}),
     ("/api/raw/transcripts/calendar", {}),
     ("/api/raw/transcripts/2026-11-20", {}),
@@ -26,6 +28,7 @@ RAW_REQUESTS = [
     ("/api/raw/list", {"path": "work-laptop"}),
     ("/api/raw/list", {"path": "work-laptop/dumps"}),
     ("/api/raw/file", {"path": "work-laptop/2026-11-22.md"}),
+    ("/api/raw/list", {"path": "work-laptop/2026-11-22.md"}),
     ("/api/raw/download", {"path": "work-laptop/2026-11-22.md"}),
     ("/api/raw/search", {"q": "marmalade", "path": "work-laptop"}),
     ("/api/raw/search", {"q": "marmalade"}),
@@ -325,6 +328,52 @@ def test_text_files_are_served_as_text(owner):
     assert inside["path"] == "notes/readme.txt"  # a symlink inside the root resolves
 
 
+SPACED = "one-off/2026-11-20 tea & toast #2+jam.md"
+SPACED_MARKER = "walrus"
+
+
+@pytest.mark.parametrize(
+    "path", ["notes/readme.txt", SPACED, "work-laptop/2026-11-22.md", "work-laptop/inside.md"]
+)
+def test_list_on_a_file_answers_with_the_file(owner, path):
+    """The shareable /raw?path=<file> link asks /raw/list; a file comes back as the file."""
+    listed = owner.get("/api/raw/list", params={"path": path})
+    assert listed.status_code == 200, listed.text
+    data = listed.json()
+    assert data["kind"] == "file"
+    assert {k: v for k, v in data.items() if k != "kind"} == owner.get(
+        "/api/raw/file", params={"path": path}
+    ).json()
+    assert data["content"] and data["breadcrumbs"][-1]["path"] == data["path"]
+    assert owner.get("/api/raw/list", params={"path": "notes"}).json()["kind"] == "dir"
+
+
+def test_a_spaced_file_name_round_trips(owner):
+    # httpx encodes the space, &, # and + in the query string; the server decodes them back.
+    data = owner.get("/api/raw/list", params={"path": SPACED}).json()
+    assert data["path"] == SPACED and data["name"] == "2026-11-20 tea & toast #2+jam.md"
+    assert SPACED_MARKER in data["content"]
+    assert data["breadcrumbs"] == [
+        {"name": "Raw", "path": ""},
+        {"name": "one-off", "path": "one-off"},
+        {"name": "2026-11-20 tea & toast #2+jam.md", "path": SPACED},
+    ]
+    folder = owner.get("/api/raw/list", params={"path": "one-off"}).json()
+    assert [e["path"] for e in folder["entries"]] == [SPACED]
+    raw_query = "/api/raw/list?path=one-off/2026-11-20%20tea%20%26%20toast%20%232%2Bjam.md"
+    assert owner.get(raw_query).json()["path"] == SPACED
+
+
+def test_a_file_link_is_404_for_everyone_else(server, owner, viewer, ambient_key, anon):
+    grant(owner, viewer.user_id, "folder", "knowledge")
+    keyed = TestClient(app, headers={"X-API-Key": ambient_key})
+    for client in (viewer, keyed, anon, login(server, EDITOR)):
+        for path in (SPACED, "notes/readme.txt", "work-laptop/2026-11-22.md"):
+            resp = client.get("/api/raw/list", params={"path": path})
+            assert resp.status_code == 404 and resp.json() == {"detail": "Not found"}
+            assert SPACED_MARKER not in resp.text and WORK_MARKER not in resp.text
+
+
 def test_binary_files_are_listed_and_downloaded_as_attachments(owner):
     data = owner.get("/api/raw/file", params={"path": "notes/photo.bin"}).json()
     assert data["text"] is False and data["content"] is None and data["size"] == 16
@@ -408,7 +457,7 @@ def test_raw_search_is_bounded(owner, monkeypatch):
 def test_raw_files_never_reach_the_index_or_default_search(owner):
     graph = owner.get("/api/graph", params={"scope": "all", "include_diary": "true"}).json()
     recent = owner.get("/api/recent").json()
-    for marker in (MARKER, WORK_MARKER, SHADOWED_MARKER):
+    for marker in (MARKER, WORK_MARKER, SHADOWED_MARKER, SPACED_MARKER):
         assert owner.get("/api/search", params={"q": marker}).json()["results"] == []
         assert marker not in str(graph) and marker not in str(recent)
     for folder in ("house-transcripts", "work-laptop"):

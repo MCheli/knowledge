@@ -3,19 +3,27 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as rawApi from '@/api/raw'
 import { useAsync } from '@/composables/useAsync'
-import { formatBytes } from '@/lib/raw'
+import { formatBytes, rawLink } from '@/lib/raw'
 import { shortDate } from '@/lib/format'
 import PageHeader from '@/components/PageHeader.vue'
 import RawCrumbs from '@/components/RawCrumbs.vue'
+import RawFileViewer from '@/components/RawFileViewer.vue'
 
+// /raw?path=<folder or file>: the one shareable link shape. The list endpoint answers a file
+// path with the file itself (kind "file"), so a cold load, the login return and back/forward
+// all land on the same view.
 const route = useRoute()
 const router = useRouter()
 const path = computed(() => String(route.query.path || ''))
 const { data, loading, error, load } = useAsync(async (p) => (await rawApi.list(p)).data)
 watch(path, (p) => load(p), { immediate: true })
 
+const isFile = computed(() => data.value?.kind === 'file')
 const showTranscripts = computed(
-  () => data.value?.has_transcripts && (!path.value || path.value.startsWith('house-transcripts'))
+  () =>
+    !isFile.value &&
+    data.value?.has_transcripts &&
+    (!path.value || path.value.startsWith('house-transcripts'))
 )
 
 // On-demand grep, scoped to the folder on screen.
@@ -49,13 +57,15 @@ function clearSearch() {
 watch(path, () => (results.value = null))
 
 function open(entry) {
-  if (entry.kind === 'dir') router.push({ name: 'raw', query: { path: entry.path } })
-  else router.push({ name: 'raw-file', query: { path: entry.path } })
+  router.push(rawLink(entry.path))
 }
 </script>
 
 <template>
-  <div class="page">
+  <div v-if="isFile" class="page">
+    <RawFileViewer :file="data" />
+  </div>
+  <div v-else class="page">
     <PageHeader title="Raw files" subtitle="Read-only dumps, not part of the notes or search." />
 
     <RawCrumbs v-if="data" :crumbs="data.breadcrumbs" class="mb-4" />
@@ -109,7 +119,7 @@ function open(entry) {
       >
         <li v-for="(r, i) in results.results" :key="i">
           <RouterLink
-            :to="{ name: 'raw-file', query: { path: r.path } }"
+            :to="rawLink(r.path)"
             class="block px-3 py-2 hover:bg-paper-100 dark:hover:bg-ink-700"
           >
             <span class="block break-all text-xs muted">{{ r.path }}:{{ r.line }}</span>
