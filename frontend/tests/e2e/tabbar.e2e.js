@@ -40,9 +40,14 @@ function barGeometry(page) {
     })
     const bar = document.querySelector('[data-bar="bottom"]')
     if (!bar) return null
+    // Alpha of the computed background colour: rgb(...) is opaque, rgba(..., a) or "r g b / a".
+    const bg = getComputedStyle(bar).backgroundColor
+    const parts = bg.match(/[\d.]+/g) || []
+    const alpha = bg === 'transparent' ? 0 : parts.length >= 4 ? Number(parts[3]) : 1
     return {
       innerWidth: window.innerWidth,
       innerHeight: window.innerHeight,
+      alpha,
       bar: round(bar.getBoundingClientRect()),
       tabs: [...bar.children].map((el) => ({
         text: el.textContent.trim(),
@@ -90,6 +95,11 @@ for (const size of SIZES) {
         expect(g.tabs[i].x - (g.tabs[i - 1].x + g.tabs[i - 1].width)).toBeGreaterThanOrEqual(2)
       }
 
+      // Nearly opaque, so page text scrolling underneath doesn't show through the labels
+      // (Drift keeps its own dark glass).
+      if (label !== 'Drift')
+        expect(g.alpha, `${label}: background alpha`).toBeGreaterThanOrEqual(0.9)
+
       // The same box as on the first page.
       if (!reference) reference = g.bar
       expect(g.bar, `${label}: bar box`).toEqual(reference)
@@ -100,5 +110,54 @@ for (const size of SIZES) {
     await page.locator('[data-action="more-tab"]').click()
     await expect(page.locator('[data-sheet="more"]')).toBeVisible()
     expect((await barGeometry(page)).bar, 'More sheet open: bar box').toEqual(reference)
+  })
+}
+
+/** Scroll to the very bottom and measure the lowest piece of page content against the bar. */
+function contentBottomVsBar(page) {
+  return page.evaluate(async () => {
+    // Instant: html has scroll-behavior: smooth, which would still be animating.
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
+    await new Promise((r) => setTimeout(r, 300))
+    const content = document.querySelector('.page')
+    let bottom = 0
+    for (const el of content.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect()
+      if (r.width > 0 && r.height > 0) bottom = Math.max(bottom, r.bottom)
+    }
+    return {
+      bottom,
+      barTop: document.querySelector('[data-bar="bottom"]').getBoundingClientRect().top,
+    }
+  })
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`${theme} theme: the bar is nearly opaque and every page scrolls clear of it`, async ({
+    page,
+  }) => {
+    await page.addInitScript((t) => {
+      try {
+        localStorage.setItem('knowledge-theme', t)
+      } catch {
+        /* storage unavailable */
+      }
+    }, theme)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await devLogin(page)
+    expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(
+      theme === 'dark'
+    )
+    for (const [label, url] of ROUTES) {
+      if (label === 'Drift' || label === 'Editor') continue // full screen, no page to scroll
+      await page.goto(url)
+      await expect(page.locator('.page')).toBeVisible()
+      await page.waitForTimeout(300)
+      expect((await barGeometry(page)).alpha, `${label}: background alpha`).toBeGreaterThanOrEqual(
+        0.9
+      )
+      const m = await contentBottomVsBar(page)
+      expect(m.bottom, `${label}: last line clear of the bar`).toBeLessThanOrEqual(m.barTop)
+    }
   })
 }

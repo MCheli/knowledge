@@ -230,25 +230,38 @@ function signOut() {
   max-width: 34rem;
   margin-inline: auto;
 }
+/* Nearly opaque (95% of the page colour) so text scrolling underneath never shows through the
+   labels; the blur only softens what little does. */
 .tabbar {
-  @apply z-30 flex gap-1 rounded-2xl border border-paper-200 bg-paper-50/90 p-1 shadow-lg backdrop-blur dark:border-ink-700 dark:bg-ink-900/90;
+  @apply z-30 flex gap-1 rounded-2xl border border-paper-200 bg-paper-50/95 p-1 dark:border-ink-700 dark:bg-ink-900/95;
   bottom: calc(env(safe-area-inset-bottom) + var(--tabbar-inset-b));
   height: var(--tabbar-h);
+  box-shadow:
+    0 8px 24px -6px rgb(21 23 28 / 0.18),
+    0 2px 6px -2px rgb(21 23 28 / 0.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+}
+:global(.dark) .tabbar {
+  box-shadow:
+    0 8px 24px -6px rgb(0 0 0 / 0.55),
+    0 2px 6px -2px rgb(0 0 0 / 0.4);
 }
 /* One tab: at least 44x44, upright on a portrait phone, icon beside the label sideways. */
 .tab {
-  @apply flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-medium text-ink-400 transition-colors dark:text-ink-300;
+  @apply flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-medium text-ink-600 transition-colors dark:text-paper-200;
 }
 .tab.is-active {
   @apply bg-accent-600/10 text-accent-700 dark:text-accent-400;
 }
-/* Over Drift's dark canvas: the same bar in Drift's glass. */
+/* Over Drift's dark canvas: the same bar in Drift's glass, dense enough that node labels behind
+   it don't compete with the tab labels. */
 .tabbar-drift {
-  border-color: rgba(255, 255, 255, 0.08);
-  background: rgba(10, 13, 28, 0.72);
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(10, 13, 28, 0.86);
 }
 .tabbar-drift .tab {
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.72);
 }
 .tabbar-drift .tab.is-active {
   background: rgba(94, 234, 212, 0.12);
