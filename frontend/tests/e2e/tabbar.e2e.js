@@ -113,12 +113,22 @@ for (const size of SIZES) {
   })
 }
 
-/** Scroll to the very bottom and measure the lowest piece of page content against the bar. */
+/**
+ * Scroll to the very bottom and measure the lowest piece of page content against the bar. Pages
+ * load their data after mounting (Search's results), so keep scrolling until the height holds.
+ */
 function contentBottomVsBar(page) {
   return page.evaluate(async () => {
-    // Instant: html has scroll-behavior: smooth, which would still be animating.
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
-    await new Promise((r) => setTimeout(r, 300))
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+    let last = -1
+    for (let i = 0; i < 20; i++) {
+      const height = document.documentElement.scrollHeight
+      // Instant: html has scroll-behavior: smooth, which would still be animating.
+      window.scrollTo({ top: height, behavior: 'instant' })
+      await sleep(250)
+      if (height === last && document.documentElement.scrollHeight === height) break
+      last = height
+    }
     const content = document.querySelector('.page')
     let bottom = 0
     for (const el of content.querySelectorAll('*')) {
@@ -152,7 +162,7 @@ for (const theme of ['light', 'dark']) {
       if (label === 'Drift' || label === 'Editor') continue // full screen, no page to scroll
       await page.goto(url)
       await expect(page.locator('.page')).toBeVisible()
-      await page.waitForTimeout(300)
+      await page.waitForLoadState('networkidle')
       expect((await barGeometry(page)).alpha, `${label}: background alpha`).toBeGreaterThanOrEqual(
         0.9
       )
