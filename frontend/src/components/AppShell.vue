@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { navSectionFor } from '@/lib/routes'
 import { icons, navItems } from '@/lib/nav'
+import DemoBanner from '@/components/DemoBanner.vue'
 
 // The desktop sidebar and the phone top bar. The phone's bottom tabs are PhoneTabBar, rendered
 // once by App.vue so they look the same on every page.
@@ -107,6 +108,7 @@ function signOut() {
 
     <!-- overflow-x: clip keeps a stray wide element from widening the whole page. -->
     <main class="min-w-0 flex-1 overflow-x-clip">
+      <DemoBanner v-if="auth.isDemo" />
       <!-- Phone top bar -->
       <div
         class="safe-x-4 sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-paper-200 bg-paper-50/95 py-2 backdrop-blur-sm safe-top md:hidden dark:border-ink-700 dark:bg-ink-900/95"

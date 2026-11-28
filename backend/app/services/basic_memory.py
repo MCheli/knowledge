@@ -220,4 +220,8 @@ class BasicMemoryClient:
 
 
 def client() -> BasicMemoryClient:
+    if settings.DEMO_MODE:  # the public demo writes into its own sandbox vault (app/demo.py)
+        from app.demo import SandboxWriter
+
+        return SandboxWriter()  # type: ignore[return-value]
     return BasicMemoryClient()

@@ -61,7 +61,24 @@ def upsert_user(
 @router.get("/config")
 def auth_config() -> dict:
     """What the login page needs to know about this deployment."""
-    return {"google_configured": is_google_configured(), "dev_login": settings.dev_login_enabled}
+    return {
+        "google_configured": is_google_configured(),
+        "dev_login": settings.dev_login_enabled,
+        "demo_mode": settings.DEMO_MODE,
+        "demo_url": settings.DEMO_URL,
+    }
+
+
+@router.post("/demo", response_model=UserOut)
+def demo_login(response: Response, db: Session = Depends(get_db)):
+    """Public demo only: sign in as the made-up persona, no password. 404 everywhere else."""
+    if not settings.DEMO_MODE:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    from app.demo import PERSONA_NAME
+
+    user = upsert_user(db, settings.DEMO_USER_EMAIL, display_name=PERSONA_NAME)
+    set_session_cookie(response, create_access_token(user.id))
+    return UserOut.model_validate(user, from_attributes=True)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

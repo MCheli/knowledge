@@ -94,7 +94,12 @@ def test_logout_clears_the_session(server):
 
 def test_auth_config_reports_dev_login(anon):
     cfg = anon.get("/api/auth/config").json()
-    assert cfg == {"google_configured": False, "dev_login": True}
+    assert cfg == {
+        "google_configured": False,
+        "dev_login": True,
+        "demo_mode": False,
+        "demo_url": None,
+    }
     assert anon.get("/api/auth/google/login").status_code == 503
 
 

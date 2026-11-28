@@ -14,6 +14,8 @@ export const useAuthStore = defineStore('auth', {
     canEdit: (s) => !!s.user?.can_edit && !!s.user?.editor_enabled,
     /** The Raw area: the owner, on a deployment with the raw folder mounted. */
     canSeeRaw: (s) => s.user?.role === 'owner' && !!s.user?.raw_enabled,
+    /** The public demo: made-up notes, everyone signs in as the persona, no user admin. */
+    isDemo: (s) => !!s.user?.demo_mode || !!s.config?.demo_mode,
   },
   actions: {
     async init() {
@@ -39,6 +41,11 @@ export const useAuthStore = defineStore('auth', {
     async devLogin(email) {
       const { data } = await authApi.devLogin(email)
       this.user = data
+    },
+    /** Public demo only: sign in as the made-up persona. */
+    async demoLogin() {
+      await authApi.demoLogin()
+      await this.init() // /me carries the demo and editor flags the login answer lacks
     },
     async logout() {
       try {
