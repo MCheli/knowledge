@@ -7,6 +7,7 @@ notes keep seeing the fixture vault as it is in the repo.
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from fastapi.testclient import TestClient
 from app.config import settings
 from app.main import app
 from app.services.editor import content_hash
+from app.services.queries import escape_snippet
 from tests.api.conftest import EDITOR, VIEWER, grant, login
 from tests.conftest import FAKE_BASIC_MEMORY_PORT, SCRATCH_VAULT
 from tests.fake_basic_memory import FakeBasicMemory
@@ -358,6 +360,29 @@ def test_create_without_a_template_and_with_a_body(owner):
     assert data["front_matter"]["title"] == "Backups" and "type" not in data["front_matter"]
     assert data["body"].strip() == "# Backups\n\nNightly."
     assert owner.get("/api/notes/02-systems/Backups.md").json()["type"] == "system"
+
+
+def test_search_snippets_escape_a_notes_own_markup(owner):
+    """The snippet is rendered as HTML (for <mark>). The indexer strips tags before the text is
+    indexed; whatever is left (&, a lone <) must arrive escaped, so an editor cannot plant
+    markup in everyone's search results and the <mark> pair is the only HTML in a snippet."""
+    body = (
+        "# Markup\n\n"
+        '<img src=x onerror="alert(1)"> The quokkaberry jam & <b>recipe</b> notes, 3 < 5.\n'
+    )
+    resp = owner.post("/api/notes", json={"folder": "knowledge", "title": "Markup", "body": body})
+    assert resp.status_code == 201, resp.text
+    results = owner.get("/api/search?q=quokkaberry").json()["results"]
+    hit = next(r for r in results if r["path"] == "knowledge/Markup.md")
+    snippet = hit["snippet"]
+    assert "<mark>quokkaberry</mark>" in snippet
+    assert "jam &amp; recipe" in snippet and "3 &lt; 5" in snippet
+    assert "<img" not in snippet and "onerror" not in snippet
+    # Nothing but the <mark> pair is left as a tag.
+    assert set(re.findall(r"</?[a-zA-Z][^>]*>", snippet)) == {"<mark>", "</mark>"}
+    # The escaping itself, with FTS5's raw markers around the match.
+    assert escape_snippet("\x02x\x03 <b>&\"'") == "<mark>x</mark> &lt;b&gt;&amp;\"'"
+    assert escape_snippet(None) is None
 
 
 def test_create_rejects_bad_paths(owner, fake):

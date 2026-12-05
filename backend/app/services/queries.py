@@ -7,6 +7,7 @@ co-mentions or diary chips.
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import sqlite3
@@ -25,6 +26,23 @@ _NOTE_FIELDS = (
 NOTE_COLUMNS = ", ".join("n." + c.strip() for c in _NOTE_FIELDS.split(","))
 
 EXCLUDED_FOLDERS = ("templates",)
+
+# FTS5's snippet() returns the note's raw text with the match wrapped in these two control
+# characters; escape_snippet() escapes the text and only then turns them into <mark> tags, so the
+# frontend can render the snippet as HTML without a note's own markup coming through.
+_SNIPPET_OPEN = "\x02"
+_SNIPPET_CLOSE = "\x03"
+
+
+def escape_snippet(raw: str | None) -> str | None:
+    """HTML for a search snippet: the note text escaped, the match wrapped in <mark>."""
+    if raw is None:
+        return None
+    return (
+        html.escape(raw, quote=False)
+        .replace(_SNIPPET_OPEN, "<mark>")
+        .replace(_SNIPPET_CLOSE, "</mark>")
+    )
 
 
 def row_to_note(row: sqlite3.Row, *, full: bool = False) -> dict[str, Any]:
@@ -402,7 +420,7 @@ def search(
                    bm25(notes_fts, 0.0, 10.0, 6.0, 1.0)
                      * CASE WHEN n.is_underscore = 1 THEN 0.2 ELSE 1.0 END
                      * CASE WHEN n.folder = 'templates' THEN 0.2 ELSE 1.0 END AS score,
-                   snippet(notes_fts, 3, '<mark>', '</mark>', '…', 14) AS snippet,
+                   snippet(notes_fts, 3, char(2), char(3), '…', 14) AS snippet,
                    CASE WHEN lower(n.title) = ? THEN 1 ELSE 0 END AS exact_title
             FROM notes_fts f JOIN notes n ON n.path = f.path
             WHERE notes_fts MATCH ? AND {where}{extra}
@@ -413,7 +431,7 @@ def search(
     out = []
     for r in rows:
         d = row_to_note(r)
-        d["snippet"] = r["snippet"]
+        d["snippet"] = escape_snippet(r["snippet"])
         d["score"] = round(-r["score"], 3)
         d["aliases"] = json.loads(r["aliases"])  # the editor's [[link]] completion offers them
         out.append(d)
