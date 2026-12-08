@@ -17,7 +17,7 @@ attrs==26.1.0
     # via
     #   jsonschema
     #   referencing
-authlib==1.9.10
+authlib==1.9.11
     # via -r requirements.in
 black==26.10.1
     # via -r requirements.in
@@ -42,7 +42,7 @@ dnspython==2.9.2
     # via email-validator
 email-validator==2.4.0
     # via pydantic
-fastapi==0.165.0
+fastapi==0.165.1
     # via -r requirements.in
 h11==0.16.0
     # via
@@ -120,7 +120,7 @@ pydantic[email]==2.14.4
     #   pydantic-settings
 pydantic-core==2.50.5
     # via pydantic
-pydantic-settings==2.16.3
+pydantic-settings==2.16.4
     # via -r requirements.in
 pygments==2.21.0
     # via pytest
@@ -156,7 +156,7 @@ rpds-py==2026.9.1
     #   referencing
 ruff==0.17.6
     # via -r requirements.in
-sqlalchemy==2.1.9
+sqlalchemy==2.1.10
     # via -r requirements.in
 sse-starlette==3.7.1
     # via mcp
@@ -186,7 +186,7 @@ typing-inspection==0.4.5
     #   mcp
     #   pydantic
     #   pydantic-settings
-uvicorn[standard]==0.54.0
+uvicorn[standard]==0.55.0
     # via
     #   -r requirements.in
     #   mcp
