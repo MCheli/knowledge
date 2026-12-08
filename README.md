@@ -84,9 +84,39 @@ All variables use the `KNOWLEDGE_` prefix; see `.env.example`.
 | `KNOWLEDGE_RAW_DIR` | The raw dumps folder, mounted read-only (e.g. `/raw`). The owner's session sees it in the Raw area (`/raw`: folder browser, file viewer, house-transcript calendar, on-demand grep; `/raw?path=<folder or file>` is the shareable link to either, and the viewer has Copy link); everyone else, and every API key, gets 404. It is never indexed. Unset or missing hides the area. |
 | `KNOWLEDGE_RAW_WORK_DIR` | The work laptop's raw dumps, a second read-only mount (e.g. `/raw-work`; Docker can't nest it inside the read-only `/raw`). The Raw area shows it as one more top-level folder, `work-laptop`, with the same rules as the main root: owner's session only, 404 for everyone else and every API key, read-only, no path or symlink may leave it, hidden entries refused, never indexed. Browsing, the viewer, Download and the Raw search cover both roots. The mount takes precedence: a real `work-laptop` folder inside `KNOWLEDGE_RAW_DIR` is then hidden and never served, not even through a symlink. Unset or missing leaves the entry out (a real `raw/work-laptop` folder is then an ordinary folder). It needs `KNOWLEDGE_RAW_DIR`: on its own it does not open the area. |
 | `KNOWLEDGE_AMBIENT_MODE` | The `/ambient` page's default fly-through mode (`flythrough`, `wander`, `orbit`, `hubhop`, `spiral`, `comet`, `linkwalk`, `still`). A `#mode=` in the page URL overrides it. Empty means `wander`. |
+| `KNOWLEDGE_DEMO_MODE` | `true` makes this deployment the public demo (see [Public demo](#public-demo)). |
+| `KNOWLEDGE_DEMO_URL` | On the real deployment, the demo's URL: the login page links to it. |
 | `KNOWLEDGE_MCP_ENABLED` | Serve the Notes MCP connector at `/mcp` (default true; see below). |
 | `KNOWLEDGE_MCP_AGENT_KEY_SHA256` | sha256 hex of the one agent key that may call `/mcp` as a Bearer token, acting as the owner. Unset: only OAuth sign-ins work. |
 | `FORWARDED_ALLOW_IPS` | Read by uvicorn (`--proxy-headers`): addresses whose `X-Forwarded-*` headers are trusted, i.e. the edge nginx (in k3s the pod network, `10.42.0.0/16`). Default `127.0.0.1`. |
+
+## Public demo
+
+https://knowledge-demo.markcheli.com runs the same image with `KNOWLEDGE_DEMO_MODE=true`, like
+the Tallied, Tasks and Cookbook demos. Visitors press **Enter the demo** and are signed in as
+Claudius Banks, a made-up software engineer (the same persona as the other demos), who owns a
+generated vault: about 30 linked knowledge notes, 13 maps, about 70 diary days ending
+yesterday with month and year summaries, `01-about-me`, `02-systems` and a template
+(`backend/app/services/demo_seed.py`). Browsing, search, Drift, links and the editor all work.
+
+- **Its own vault and data.** On every start the entrypoint runs
+  `python -m app.services.demo_seed --reset`, which wipes and regenerates the vault at
+  `KNOWLEDGE_VAULT_PATH` (which must be inside `KNOWLEDGE_DATA_DIR`, the demo's own volume) and
+  deletes the app database, so the nightly restart forgets every visitor's edit. It refuses to
+  wipe a folder that lacks the seed's `.knowledge-demo` marker.
+- **Saves go to the sandbox, not basic-memory.** In demo mode the editor's writes go to
+  `app.demo.SandboxWriter`, which writes straight into the generated vault (it refuses any vault
+  without the marker) and caps a note at 100 KB, the vault at 1,000 notes and 20 MB.
+- **Fails closed.** Startup refuses Google sign-in, the dev login, an owner or allowlist,
+  basic-memory, a raw folder, a vault outside the data dir, an unmarked vault and any app user who
+  isn't a `@knowledge.dev` persona.
+- **Only reading and editing write.** A middleware refuses every POST/PUT/PATCH/DELETE except
+  demo sign-in, sign-out, the three editor writes and the Drift layout: users, grants, API keys,
+  access requests and admin actions answer 403. The Users page and the Raw area are hidden.
+- **Try it locally:** `npm run build` in `frontend/`, then `python3 scripts/demo_server.py 8792`.
+  `frontend/tests/e2e/demo.e2e.js` drives it (skipped in the normal e2e run; set `E2E_DEMO=1`
+  and `E2E_BASE_URL`). `python3 scripts/make_demo_vault.py --out <empty dir>` writes just the
+  vault.
 
 ## Notes MCP connector (`/mcp`)
 
@@ -108,7 +138,8 @@ module (`backend/app/vendor/mcp_oauth`, never edited here; CI runs its `check_ve
 Google returns to the app's existing `/api/auth/google/callback`, which hands MCP sign-ins to
 `handle_google_callback_if_mcp` before Authlib sees them. Only `KNOWLEDGE_ALLOWED_EMAILS` and
 `KNOWLEDGE_OWNER_EMAIL` get a token (not the in-app allowlist); the app's own `kn_...` API keys
-are not accepted on `/mcp`. Its tables live in `app.sqlite` as `mcp_oauth_*`.
+are not accepted on `/mcp`. Its tables live in `app.sqlite` as `mcp_oauth_*`. The public demo
+(`KNOWLEDGE_DEMO_MODE=true`) never mounts it.
 
 ## Access model
 

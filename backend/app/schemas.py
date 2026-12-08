@@ -38,6 +38,8 @@ class MeOut(UserOut):
     raw_enabled: bool = False
     # The ambient display's default fly-through mode (KNOWLEDGE_AMBIENT_MODE), if set.
     ambient_mode: str | None = None
+    # The public demo (KNOWLEDGE_DEMO_MODE): made-up notes, users and keys turned off.
+    demo_mode: bool = False
 
 
 class DevLoginRequest(BaseModel):

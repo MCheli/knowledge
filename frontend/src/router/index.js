@@ -118,7 +118,7 @@ export function installGuards(router) {
     if (!auth.initialized) await auth.init()
     if (to.meta.public) return true
     if (!auth.user) return { name: 'login', query: { next: to.fullPath } }
-    if (to.meta.owner && !auth.isOwner) return { name: 'home' }
+    if (to.meta.owner && (!auth.isOwner || auth.isDemo)) return { name: 'home' }
     if (to.meta.editor && !auth.canEdit) return { name: 'home' }
     if (to.meta.raw && !auth.canSeeRaw) return { name: 'home' }
     return true

@@ -16,6 +16,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.config import check_production_settings, settings
 from app.connector.server import mount_connector
 from app.core.headers import SecurityHeadersMiddleware
+from app.demo import DemoGuardMiddleware
 from app.routers import admin, api_keys, auth, editor, graph, health, me, notes, raw, users
 
 logger = logging.getLogger("knowledge")
@@ -23,6 +24,18 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s :: %(message)s",
 )
+
+
+def _check_demo() -> None:
+    """Demo mode fails closed: wrong settings, a real vault or real users stop startup."""
+    from app.db.base import session_factory
+    from app.demo import check_demo_database, check_demo_settings, check_demo_vault
+
+    check_demo_settings()
+    check_demo_vault()
+    with session_factory()() as db:
+        check_demo_database(db)
+    logger.info("Demo mode: sandbox vault, visitors sign in as %s.", settings.DEMO_USER_EMAIL)
 
 
 @asynccontextmanager
@@ -44,6 +57,8 @@ async def lifespan(_app: FastAPI):
     from app.index.watcher import VaultWatcher
 
     init_db()
+    if settings.DEMO_MODE:
+        _check_demo()  # raises → the server refuses to start
     build_index(settings.vault_path, settings.data_dir)
     watcher = VaultWatcher(settings.vault_path, settings.data_dir, settings.WATCH_DEBOUNCE_MS)
     _app.state.watcher = watcher
@@ -82,6 +97,8 @@ app.add_middleware(
     same_site="lax",
 )
 app.add_middleware(SecurityHeadersMiddleware)
+# Public demo: only the editor and sign-in may write. A no-op unless KNOWLEDGE_DEMO_MODE is set.
+app.add_middleware(DemoGuardMiddleware)
 
 
 @app.exception_handler(Exception)

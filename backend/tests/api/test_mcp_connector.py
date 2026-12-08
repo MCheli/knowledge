@@ -118,6 +118,15 @@ def test_app_google_callback_still_handles_its_own_state(anon):
     assert resp.status_code == 503
 
 
+def test_connector_never_mounts_in_demo_mode(monkeypatch):
+    from fastapi import FastAPI
+
+    monkeypatch.setattr(connector.settings, "DEMO_MODE", True)
+    bare = FastAPI()
+    assert connector.mount_connector(bare) is None
+    assert "/mcp" not in [getattr(r, "path", "") for r in bare.router.routes]
+
+
 def test_state_secret_is_derived_and_long_enough():
     secret = connector.state_secret()
     assert len(secret) == 64 and secret != connector.settings.JWT_SECRET

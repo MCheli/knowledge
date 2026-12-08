@@ -87,6 +87,9 @@ def mount_connector(app: FastAPI):
     if not settings.MCP_ENABLED:
         logger.info("Notes MCP connector off (KNOWLEDGE_MCP_ENABLED=false).")
         return None
+    if settings.DEMO_MODE:  # the public demo has no notes, raw dumps or sign-in to connect to
+        logger.info("Notes MCP connector off in demo mode.")
+        return None
     base = public_url()
     if base is None:
         logger.warning("Notes MCP connector off: KNOWLEDGE_PUBLIC_URL is unset in production.")

@@ -103,6 +103,15 @@ describe('main navigation', () => {
     ])
   })
 
+  it('shows the demo banner and no Users section in the public demo', async () => {
+    const { wrapper } = await mountShell({ role: 'owner' })
+    expect(wrapper.find('[data-testid="demo-banner"]').exists()).toBe(false)
+    useAuthStore().user = { email: 'claudius@knowledge.dev', role: 'owner', demo_mode: true }
+    await flushPromises()
+    expect(wrapper.find('[data-testid="demo-banner"]').exists()).toBe(true)
+    expect(labels(wrapper.findAll('aside nav a'))).not.toContain('Users')
+  })
+
   it('shows New note as an icon in the phone top bar and in More for an editor', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
