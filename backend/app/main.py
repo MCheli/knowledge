@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -124,6 +124,21 @@ app.include_router(raw.router, prefix="/api", tags=["raw"], include_in_schema=Fa
 # /consent). mount_mcp puts its routes in front of everything; it must also run before the SPA
 # catch-all below is declared, so the catch-all never sees those paths.
 mount_connector(app)
+
+
+# Kept out of search indexes by the X-Robots-Tag header and the index.html meta tag. Crawling
+# stays allowed on purpose so crawlers can see that noindex and drop pages they already have.
+ROBOTS_TXT = "User-agent: *\nDisallow:\n"
+
+
+@app.get("/robots.txt", include_in_schema=False)
+async def robots_txt():
+    return PlainTextResponse(ROBOTS_TXT)
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def sitemap_xml():
+    return PlainTextResponse("Not found\n", status_code=404)
 
 
 # Static frontend (production build copied to /app/static by the Dockerfile).
