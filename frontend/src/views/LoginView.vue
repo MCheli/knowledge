@@ -32,6 +32,20 @@ function googleLogin() {
   window.location.href = googleLoginUrl(route.query.next)
 }
 
+async function enterDemo() {
+  if (submitting.value) return
+  error.value = ''
+  submitting.value = true
+  try {
+    await auth.demoLogin()
+    router.replace(safeNext(route.query.next))
+  } catch (e) {
+    error.value = e.response?.data?.detail || 'The demo could not be opened. Try again in a minute.'
+  } finally {
+    submitting.value = false
+  }
+}
+
 async function devLogin() {
   if (submitting.value) return
   error.value = ''
@@ -54,7 +68,9 @@ async function devLogin() {
         <img src="/favicon.svg" alt="" class="h-10 w-10 rounded-xl" />
         <div>
           <h1 class="text-xl font-semibold tracking-tight">Knowledge</h1>
-          <p class="text-sm muted">Mark's notes vault</p>
+          <p class="text-sm muted">
+            {{ auth.isDemo ? 'A notes vault, live demo' : "Mark's notes vault" }}
+          </p>
         </div>
       </div>
 
@@ -65,8 +81,33 @@ async function devLogin() {
         {{ signInError || error }}
       </p>
 
+      <!-- The public demo deployment -->
+      <template v-if="auth.isDemo">
+        <span
+          class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+          >Live demo</span
+        >
+        <h2 class="mt-3 text-lg font-semibold">Look around Knowledge</h2>
+        <p class="mt-2 text-sm leading-relaxed muted">
+          You'll see the notes of <strong>Claudius Banks</strong>, a made-up software engineer (the
+          same person as in the Tallied and Tasks demos): people, places, projects and a daily
+          diary, all linked. Browse, search, follow links and edit anything. Every note is generated
+          and the whole vault is rebuilt each night.
+        </p>
+        <button
+          class="btn-primary mt-5 w-full"
+          type="button"
+          data-testid="enter-demo"
+          :disabled="submitting"
+          @click="enterDemo"
+        >
+          {{ submitting ? 'Opening…' : 'Enter the demo →' }}
+        </button>
+        <p class="mt-3 text-xs muted">No sign-up, no email, nothing to install.</p>
+      </template>
+
       <button
-        v-if="auth.config?.google_configured"
+        v-else-if="auth.config?.google_configured"
         class="btn-primary w-full"
         type="button"
         @click="googleLogin"
@@ -98,6 +139,18 @@ async function devLogin() {
           Sign in as this email
         </button>
       </form>
+
+      <a
+        v-if="!auth.isDemo && auth.config?.demo_url"
+        :href="auth.config.demo_url"
+        data-testid="demo-link"
+        class="mt-6 block rounded-xl border border-paper-200 p-4 hover:border-accent-500 dark:border-ink-600"
+      >
+        <span class="text-sm font-semibold">Just looking? Try the live demo →</span>
+        <span class="mt-1 block text-xs muted">
+          Every page, filled with the made-up notes of Claudius Banks. Edit anything; no sign-in.
+        </span>
+      </a>
     </div>
   </div>
 </template>

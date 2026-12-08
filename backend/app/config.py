@@ -125,6 +125,13 @@ class Settings(BaseSettings):
     # Dev-only login bypass. Honoured only outside production (see dev_login_enabled).
     DEV_LOGIN: bool = False
 
+    # Public demo (see app/demo.py). DEMO_MODE turns a deployment into the demo: a generated
+    # vault of made-up notes that visitors may browse and edit, rebuilt on every start.
+    # DEMO_URL on the real deployment makes its login page link to the demo.
+    DEMO_MODE: bool = False
+    DEMO_URL: str | None = None
+    DEMO_USER_EMAIL: str = "claudius@knowledge.dev"
+
     # CORS, comma-separated. Stored raw so pydantic-settings doesn't JSON-decode it.
     ALLOWED_ORIGINS: str = "http://localhost:5173,http://localhost:8000"
 
@@ -147,6 +154,7 @@ class Settings(BaseSettings):
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
         "GOOGLE_REDIRECT_URI",
+        "DEMO_URL",
         mode="before",
     )
     @classmethod
@@ -186,6 +194,8 @@ class Settings(BaseSettings):
 
     @property
     def owner_email(self) -> str | None:
+        if self.DEMO_MODE:  # the demo persona owns the demo vault
+            return self.DEMO_USER_EMAIL.strip().lower()
         return self.OWNER_EMAIL.strip().lower() if self.OWNER_EMAIL else None
 
     @property
@@ -204,7 +214,8 @@ class Settings(BaseSettings):
 
     @property
     def editor_enabled(self) -> bool:
-        return bool(self.BASIC_MEMORY_URL)
+        # The demo saves into its own sandbox vault (app/demo.py), never through basic-memory.
+        return bool(self.BASIC_MEMORY_URL) or self.DEMO_MODE
 
     @property
     def docs_enabled(self) -> bool:

@@ -10,7 +10,7 @@ export function navItems(auth) {
     { name: 'diary', label: 'Diary', icon: 'calendar', tab: true },
     { name: 'explore', label: 'Explore', icon: 'compass' },
   ]
-  if (auth.isOwner) items.push({ name: 'users', label: 'Users', icon: 'users' })
+  if (auth.isOwner && !auth.isDemo) items.push({ name: 'users', label: 'Users', icon: 'users' })
   return items
 }
 
