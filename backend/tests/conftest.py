@@ -7,6 +7,7 @@ here so KNOWLEDGE_BASIC_MEMORY_URL is known before app.config loads.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import socket
@@ -69,3 +70,6 @@ os.environ["KNOWLEDGE_BASIC_MEMORY_URL"] = f"http://127.0.0.1:{FAKE_BASIC_MEMORY
 os.environ["KNOWLEDGE_BASIC_MEMORY_PROJECT"] = "test-project"
 os.environ["KNOWLEDGE_BASIC_MEMORY_TIMEOUT_SECONDS"] = "10"
 os.environ["KNOWLEDGE_SAVE_SETTLE_SECONDS"] = "3"
+# The Notes MCP connector's agent key (tests/api/test_mcp_connector.py): only its sha256 is set.
+MCP_AGENT_KEY = "knmcp_agent_test_key_not_a_secret"
+os.environ["KNOWLEDGE_MCP_AGENT_KEY_SHA256"] = hashlib.sha256(MCP_AGENT_KEY.encode()).hexdigest()

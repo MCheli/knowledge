@@ -86,6 +86,9 @@ All variables use the `KNOWLEDGE_` prefix; see `.env.example`.
 | `KNOWLEDGE_AMBIENT_MODE` | The `/ambient` page's default fly-through mode (`flythrough`, `wander`, `orbit`, `hubhop`, `spiral`, `comet`, `linkwalk`, `still`). A `#mode=` in the page URL overrides it. Empty means `wander`. |
 | `KNOWLEDGE_DEMO_MODE` | `true` makes this deployment the public demo (see [Public demo](#public-demo)). |
 | `KNOWLEDGE_DEMO_URL` | On the real deployment, the demo's URL: the login page links to it. |
+| `KNOWLEDGE_MCP_ENABLED` | Serve the Notes MCP connector at `/mcp` (default true; see below). |
+| `KNOWLEDGE_MCP_AGENT_KEY_SHA256` | sha256 hex of the one agent key that may call `/mcp` as a Bearer token, acting as the owner. Unset: only OAuth sign-ins work. |
+| `FORWARDED_ALLOW_IPS` | Read by uvicorn (`--proxy-headers`): addresses whose `X-Forwarded-*` headers are trusted, i.e. the edge nginx (in k3s the pod network, `10.42.0.0/16`). Default `127.0.0.1`. |
 
 ## Public demo
 
@@ -114,6 +117,29 @@ yesterday with month and year summaries, `01-about-me`, `02-systems` and a templ
   `frontend/tests/e2e/demo.e2e.js` drives it (skipped in the normal e2e run; set `E2E_DEMO=1`
   and `E2E_BASE_URL`). `python3 scripts/make_demo_vault.py --out <empty dir>` writes just the
   vault.
+
+## Notes MCP connector (`/mcp`)
+
+A claude.ai custom connector, `https://knowledge.markcheli.com/mcp`, with the same tools as
+homelab-mcp's notes connector (`backend/app/connector/`):
+
+- `notes_search`, `notes_read`, `notes_list`, `notes_find`, `notes_context`, `notes_recent`,
+  `notes_write`, `notes_edit`: forwarded to basic-memory (`KNOWLEDGE_BASIC_MEMORY_URL`) with the
+  project pinned, only those eight upstream tools, writes refused outside the vault or under
+  `templates/`, nothing deleted or moved. Same names, parameters and descriptions as homelab-mcp.
+- `raw_list`, `raw_find`, `raw_read`, `raw_search`: read-only over the raw dumps
+  (`KNOWLEDGE_RAW_DIR` plus `KNOWLEDGE_RAW_WORK_DIR` as `work-laptop`, the same path rules as the
+  Raw area), replacing the Seafile tools for `05-raw`. Paths are relative to the raw folder; a
+  leading `05-raw/` is accepted. Reads are capped at 2 MB and paged.
+- `template_list`, `template_read`: the vault's `templates/` (basic-memory doesn't index it).
+
+Sign-in is OAuth 2.1 through the vendored [mcp_oauth](https://github.com/MCheli/mcp-oauth)
+module (`backend/app/vendor/mcp_oauth`, never edited here; CI runs its `check_vendored.py`).
+Google returns to the app's existing `/api/auth/google/callback`, which hands MCP sign-ins to
+`handle_google_callback_if_mcp` before Authlib sees them. Only `KNOWLEDGE_ALLOWED_EMAILS` and
+`KNOWLEDGE_OWNER_EMAIL` get a token (not the in-app allowlist); the app's own `kn_...` API keys
+are not accepted on `/mcp`. Its tables live in `app.sqlite` as `mcp_oauth_*`. The public demo
+(`KNOWLEDGE_DEMO_MODE=true`) never mounts it.
 
 ## Access model
 

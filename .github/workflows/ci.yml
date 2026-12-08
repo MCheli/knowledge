@@ -28,6 +28,8 @@ jobs:
         run: |
           cd backend
           pip install -r requirements.txt
+      - name: Vendored mcp_oauth is unedited
+        run: python backend/app/vendor/mcp_oauth/check_vendored.py --version 0.1.0
       - name: Lint
         run: |
           cd backend

@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import check_production_settings, settings
+from app.connector.server import mount_connector
 from app.core.headers import SecurityHeadersMiddleware
 from app.demo import DemoGuardMiddleware
 from app.routers import admin, api_keys, auth, editor, graph, health, me, notes, raw, users
@@ -118,6 +119,11 @@ app.include_router(graph.router, prefix="/api", tags=["graph"])
 app.include_router(admin.router, prefix="/api", tags=["admin"])
 # Owner-only, read-only, never indexed; hidden from the schema like it is from everyone else.
 app.include_router(raw.router, prefix="/api", tags=["raw"], include_in_schema=False)
+
+# The Notes MCP connector (/mcp, OAuth metadata, /register, /authorize, /token, /revoke,
+# /consent). mount_mcp puts its routes in front of everything; it must also run before the SPA
+# catch-all below is declared, so the catch-all never sees those paths.
+mount_connector(app)
 
 
 # Static frontend (production build copied to /app/static by the Dockerfile).

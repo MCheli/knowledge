@@ -122,6 +122,14 @@ class Settings(BaseSettings):
     RAW_SEARCH_SECONDS: float = 3.0
     RAW_SEARCH_MAX_RESULTS: int = 200
 
+    # The Notes MCP connector at /mcp (app.connector): notes_* tools forwarded to basic-memory,
+    # plus read-only raw_* and template_* tools. Sign-in is OAuth 2.1 through the vendored
+    # mcp_oauth module (Google, then ALLOWED_EMAILS + OWNER_EMAIL). MCP_AGENT_KEY_SHA256 is the
+    # sha256 hex of one agent key that may call /mcp as a Bearer token, acting as the owner;
+    # unset means no agent key works.
+    MCP_ENABLED: bool = True
+    MCP_AGENT_KEY_SHA256: str | None = None
+
     # Dev-only login bypass. Honoured only outside production (see dev_login_enabled).
     DEV_LOGIN: bool = False
 
@@ -155,6 +163,7 @@ class Settings(BaseSettings):
         "GOOGLE_CLIENT_SECRET",
         "GOOGLE_REDIRECT_URI",
         "DEMO_URL",
+        "MCP_AGENT_KEY_SHA256",
         mode="before",
     )
     @classmethod
