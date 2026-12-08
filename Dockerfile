@@ -68,4 +68,8 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=30s \
 
 ENTRYPOINT ["/entrypoint.sh"]
 # One worker: the indexer rebuilds the SQLite index on start and watches the vault in-process.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+# --proxy-headers trusts X-Forwarded-For/-Proto only from FORWARDED_ALLOW_IPS (uvicorn reads it
+# from the environment): the edge nginx's address, e.g. the k3s pod network 10.42.0.0/16. The
+# MCP connector's rate limits key on the client IP that yields.
+ENV FORWARDED_ALLOW_IPS=127.0.0.1
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers"]

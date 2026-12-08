@@ -17,6 +17,7 @@ from app.db.base import get_db
 from app.db.models import AllowedEmail, User
 from app.dependencies import SESSION_COOKIE, clear_session_cookie, set_session_cookie
 from app.schemas import DevLoginRequest, UserOut
+from app.vendor.mcp_oauth import handle_google_callback_if_mcp
 
 logger = logging.getLogger("knowledge.auth")
 
@@ -138,7 +139,12 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
     Every failure redirects to /login?error=<reason> (google, unverified, not-allowed). A Home
     Screen web app on iOS can deliver the callback twice for one sign-in; if the second copy
     already carries a valid session it goes straight to the app.
+
+    Google's return from a Notes MCP connector sign-in (same redirect URI) is finished by
+    mcp_oauth first and never reaches Authlib.
     """
+    if (mcp_response := await handle_google_callback_if_mcp(request)) is not None:
+        return mcp_response
     oauth = oauth_client()
     if oauth is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Google OAuth is not configured.")
