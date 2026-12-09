@@ -3,7 +3,7 @@
 Ported from homelab-mcp (83rr-poweredge infrastructure/homelab-mcp/app/notes.py) with the same
 tool names, parameters, descriptions and behaviour, on the official `mcp` SDK instead of
 fastmcp. basic-memory indexes the notes vault on the server (the main copy since the
-2026-11-23 cut-over; Obsidian Sync and the Seafile backup push follow it) and serves it over
+2026-11-23 cut-over; the Seafile backup push follows it) and serves it over
 streamable HTTP inside the cluster, with no auth of its own. Its 1.0.0 image has no switch to
 hide tools, so this module forwards exactly the tools in UPSTREAM_TOOLS: the six read tools
 plus bm_write and bm_edit (every AI note write goes through basic-memory, behind this
@@ -175,7 +175,7 @@ names, notes_context to follow the [[links]] between notes, notes_recent for wha
 lately. Paths are relative to the notes root (e.g. "03-diary/2026-11-10.md"). notes_write \
 creates or replaces one note and notes_edit changes part of one (append, find/replace, a \
 section, front matter): this is the only way AI assistants write notes; what they write is \
-synced to Mark's Obsidian devices and backed up to Seafile within the hour. Follow the files \
+backed up to Seafile within the hour and nightly to the NAS and off-site. Follow the files \
 under templates/ for the front matter of diary and system notes; the templates themselves \
 can't be changed from here, and nothing can be deleted or moved.\
 """
@@ -375,7 +375,7 @@ def register_notes_tools(
         output_format: OutputFormat = "text",
     ) -> str:
         """Create or replace one note in Mark's AI Context notes. This changes the main
-        copy on the server; Obsidian Sync and the Seafile backup follow it.
+        copy on the server; the Seafile and nightly NAS/off-site backups follow it.
 
         identifier is the file path relative to the notes root ("03-diary/2026-11-23.md";
         ".md" is added when missing), or give title plus directory instead. content is
@@ -421,7 +421,7 @@ def register_notes_tools(
         output_format: OutputFormat = "text",
     ) -> str:
         """Change part of an existing note in Mark's AI Context notes (the main copy on
-        the server; Obsidian Sync and the Seafile backup follow it).
+        the server; the Seafile and nightly NAS/off-site backups follow it).
 
         command: append or prepend content; find_replace find_text with content (exact,
         case-sensitive, must occur expected_replacements times); replace_section,
