@@ -78,6 +78,7 @@ onBeforeUnmount(() => {
     <Transition name="fade">
       <div
         v-if="preview.path"
+        data-sheet="preview"
         :class="
           preview.sheet
             ? 'fixed inset-0 z-50 flex items-end bg-black/30'

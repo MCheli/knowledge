@@ -68,6 +68,7 @@ defineExpose({ show })
     <Transition name="fade">
       <div
         v-if="open"
+        data-sheet="palette"
         class="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-3 pt-[12dvh]"
         @click.self="hide"
       >
