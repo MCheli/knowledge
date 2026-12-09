@@ -49,7 +49,7 @@ function chosenFrontMatter(side) {
     >
       <p class="font-medium">This note changed while you were editing it.</p>
       <p class="mt-1">
-        Someone else (Obsidian, an AI session) saved a different version.
+        Someone else (another editor, an AI session) saved a different version.
         <span data-merge-stats>
           {{ stats.added }} line{{ stats.added === 1 ? '' : 's' }} only in yours,
           {{ stats.removed }} only in theirs.

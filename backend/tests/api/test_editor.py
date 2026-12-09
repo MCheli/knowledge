@@ -262,7 +262,7 @@ def test_unchanged_front_matter_keeps_its_original_yaml(owner):
 
 def test_conflict_returns_409_with_the_current_text(owner, fake):
     before = raw(owner, ALICE)
-    # Someone else (Obsidian, another session) changes the file after we loaded it.
+    # Someone else (another editor, another session) changes the file after we loaded it.
     file = SCRATCH_VAULT / ALICE
     theirs = before["text"].replace("Alice is the narrator's sister", "Alice is my sister")
     file.write_text(theirs, encoding="utf-8")
