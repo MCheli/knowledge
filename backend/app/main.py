@@ -160,19 +160,45 @@ def static_file(static_dir: Path, full_path: str) -> Path | None:
     return None
 
 
-if STATIC_DIR.exists() and (STATIC_DIR / "index.html").exists():
-    assets_dir = STATIC_DIR / "assets"
-    if assets_dir.exists():
-        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+# A deploy must reach an installed Home Screen web app: the HTML and the manifest are always
+# revalidated, so they never name an old build. Vite hashes everything under /assets, so a file
+# there never changes and may be kept for a year. Without a header, browsers guess a lifetime
+# from Last-Modified and can show the old HTML for hours.
+NO_CACHE = "no-cache"
+IMMUTABLE = "public, max-age=31536000, immutable"
+_REVALIDATED_FILES = {"index.html", "manifest.webmanifest"}
 
-    @app.get("/{full_path:path}", include_in_schema=False)
+
+def cache_control(file: Path) -> str | None:
+    """The Cache-Control for a file the SPA fallback serves; None leaves it to the edge."""
+    return NO_CACHE if file.name in _REVALIDATED_FILES else None
+
+
+class HashedAssets(StaticFiles):
+    """/assets: content-hashed build output, cached as immutable."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 304):
+            response.headers["Cache-Control"] = IMMUTABLE
+        return response
+
+
+def mount_spa(target: FastAPI, static_dir: Path) -> None:
+    assets_dir = static_dir / "assets"
+    if assets_dir.exists():
+        target.mount("/assets", HashedAssets(directory=assets_dir), name="assets")
+
+    @target.get("/{full_path:path}", include_in_schema=False)
     async def spa_fallback(full_path: str):
         if full_path.startswith("api/"):
             return JSONResponse(status_code=404, content={"detail": "Not found"})
-        candidate = static_file(STATIC_DIR, full_path)
-        if candidate:
-            return FileResponse(candidate)
-        return FileResponse(STATIC_DIR / "index.html")
+        file = static_file(static_dir, full_path) or static_dir / "index.html"
+        headers = {"Cache-Control": value} if (value := cache_control(file)) else None
+        return FileResponse(file, headers=headers)
 
+
+if STATIC_DIR.exists() and (STATIC_DIR / "index.html").exists():
+    mount_spa(app, STATIC_DIR)
 else:
     logger.info("Static dir %s missing or empty; SPA not mounted (dev mode).", STATIC_DIR)
