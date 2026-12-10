@@ -17,29 +17,32 @@ every save is a call to basic-memory, the one tool that writes the vault (see
 
 ## Run locally
 
-Backend (from the repo root):
+Needs [uv](https://docs.astral.sh/uv/) (it fetches Python 3.11.18, pinned in
+`backend/.python-version`), Node 24.23.0 (`frontend/.nvmrc`) and pnpm 10 (`corepack enable`
+picks up the version in `frontend/package.json`). From the repo root:
 
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install -r backend/requirements.txt
+make setup                      # uv sync (backend/.venv) + pnpm install (frontend/node_modules)
 cp .env.example .env            # points at the fixture vault, dev login on
-cd backend && ../.venv/bin/uvicorn app.main:app --reload --port 8000
+make dev                        # backend on :8000 and the Vite dev server on :5173
 ```
 
-Frontend (second terminal; proxies `/api` to port 8000):
+`make dev-backend` and `make dev-frontend` run either half alone (the dev server proxies `/api`
+to port 8000). Open http://localhost:5173, sign in with the dev login as the owner email from
+`.env`.
 
-```sh
-cd frontend && npm ci && npm run dev
-```
+Checks: `make test` runs the vendored-code check, ruff, black, prettier, ESLint, pytest and
+vitest (`uv run pytest` in `backend/`, `pnpm test` in `frontend/` for one side); `make build`
+builds the frontend and checks the bundle. The backend tests set their own environment, so run
+them without a `.env` in the repo root. Phone-width end-to-end checks (Playwright as an iPhone
+on WebKit and Chromium, against the built frontend served by the backend):
+`pnpm exec playwright install webkit chromium` in `frontend/` once, then `make e2e` (it sets
+`E2E_PYTHON` to `backend/.venv/bin/python`).
 
-Open http://localhost:5173, sign in with the dev login as the owner email from `.env`.
-
-Checks: `ruff check . && black --check . && pytest` in `backend/`;
-`npm run lint && npm run format:check && npm test && npm run build` in `frontend/`.
-Phone-width end-to-end checks (Playwright as an iPhone on WebKit and Chromium, against the
-built frontend served by the backend): `npx playwright install webkit chromium` once, then
-`npm run build && npm run test:e2e` in `frontend/` (set `E2E_PYTHON` to a Python that has the
-backend requirements, for example `../.venv/bin/python`).
+Python libraries are locked in `backend/uv.lock` (ranges in `backend/pyproject.toml`; test and
+lint tools in its `dev` group, which the image leaves out): change one with
+`uv add 'name>=x,<y'` or `uv lock --upgrade-package name` in `backend/`. Frontend packages are
+locked in `frontend/pnpm-lock.yaml` (`pnpm add`, `pnpm update`).
 
 To index your own vault locally, set `KNOWLEDGE_VAULT_PATH` to its folder; the app never writes
 to it. To try the editor locally, run a basic-memory 1.0.0 whose project points at the same
@@ -113,10 +116,10 @@ yesterday with month and year summaries, `01-about-me`, `02-systems` and a templ
 - **Only reading and editing write.** A middleware refuses every POST/PUT/PATCH/DELETE except
   demo sign-in, sign-out, the three editor writes and the Drift layout: users, grants, API keys,
   access requests and admin actions answer 403. The Users page and the Raw area are hidden.
-- **Try it locally:** `npm run build` in `frontend/`, then `python3 scripts/demo_server.py 8792`.
+- **Try it locally:** `make build`, then `uv run --project backend python scripts/demo_server.py 8792`.
   `frontend/tests/e2e/demo.e2e.js` drives it (skipped in the normal e2e run; set `E2E_DEMO=1`
-  and `E2E_BASE_URL`). `python3 scripts/make_demo_vault.py --out <empty dir>` writes just the
-  vault.
+  and `E2E_BASE_URL`). `uv run --project backend python scripts/make_demo_vault.py --out <empty dir>`
+  writes just the vault.
 
 ## Notes MCP connector (`/mcp`)
 
@@ -315,7 +318,7 @@ gravity wells for their members.
 - Quality: `3D` (bloom, up to 64 labels, DPR ≤ 1.5), `3D lite` (no bloom, DPR 1, fewer labels),
   `2D` (force-graph on a canvas). Phones and devices without WebGL start in `2D`; low-memory,
   save-data and reduced-motion devices start in `3D lite`. Rendering pauses in hidden tabs.
-- Everything three.js is a lazy chunk; `npm run build:check` fails the build if the reader
+- Everything three.js is a lazy chunk; `pnpm build:check` fails the build if the reader
   entry ever preloads it.
 
 ### Ambient display (`/ambient`)

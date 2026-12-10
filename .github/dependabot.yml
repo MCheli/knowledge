@@ -23,8 +23,8 @@ updates:
       actions:
         patterns: ["*"]
 
-  # requirements.txt is the pinned lockfile compiled from requirements.in; app libraries move only here.
-  - package-ecosystem: pip
+  # backend/uv.lock pins every Python library (pyproject.toml holds the ranges); they move only here.
+  - package-ecosystem: uv
     directories:
       - "/backend"
     schedule:
@@ -33,6 +33,7 @@ updates:
       minor-and-patch:
         update-types: ["minor", "patch"]
 
+  # The npm ecosystem reads frontend/pnpm-lock.yaml.
   - package-ecosystem: npm
     directories:
       - "/frontend"

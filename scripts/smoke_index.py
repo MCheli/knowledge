@@ -1,6 +1,6 @@
 """Index a vault read-only and print counts and timings only, never note text.
 
-    python3 scripts/smoke_index.py /path/to/vault
+    uv run --project backend python scripts/smoke_index.py /path/to/vault
 
 Writes the index to a temporary directory that is deleted afterwards.
 """

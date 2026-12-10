@@ -1,5 +1,5 @@
 // Screenshot run for docs/screenshots/mobile-nav/ (see tests/screens/). Same server as the e2e
-// suite: the production build, the fixture vault and dev login. Build first: npm run build.
+// suite: the production build, the fixture vault and dev login. Build first: pnpm build.
 import { defineConfig, devices } from '@playwright/test'
 import base from './playwright.config.js'
 

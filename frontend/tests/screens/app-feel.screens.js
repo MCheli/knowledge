@@ -1,5 +1,5 @@
 // iPhone 15 Pro screenshots for the "feel like an app" pass (not part of the test suites):
-//   SHOTS_TAG=before|after SHOTS_DIR=<dir> npx playwright test --config playwright.screens.config.js app-feel
+//   SHOTS_TAG=before|after SHOTS_DIR=<dir> pnpm exec playwright test --config playwright.screens.config.js app-feel
 // Each shot also logs the focused field's font size and the page width, the two things the
 // pass is about. The fixture vault is the e2e one.
 import { devices, test } from '@playwright/test'

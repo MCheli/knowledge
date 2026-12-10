@@ -1,5 +1,5 @@
 // Phone screenshots for docs/screenshots/mobile-nav/ (not part of the test suites):
-//   npx playwright test --config playwright.screens.config.js
+//   pnpm exec playwright test --config playwright.screens.config.js
 // SHOTS_TAG names the set (before/after); the fixture vault is the e2e one.
 import { test } from '@playwright/test'
 

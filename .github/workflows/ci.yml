@@ -19,65 +19,91 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      # Same uv as the Dockerfile; it fetches the Python in backend/.python-version (3.11.18,
+      # the image's).
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: '3.11'
-          cache: 'pip'
-          cache-dependency-path: backend/requirements.txt
+          version: '0.13.13'
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
       - name: Install backend deps
-        run: |
-          cd backend
-          pip install -r requirements.txt
+        working-directory: backend
+        run: uv sync --frozen
       - name: Vendored mcp_oauth is unedited
-        run: python backend/app/vendor/mcp_oauth/check_vendored.py --version 0.1.1
+        working-directory: backend
+        run: uv run --frozen python app/vendor/mcp_oauth/check_vendored.py --version 0.1.1
       - name: Lint
+        working-directory: backend
         run: |
-          cd backend
-          ruff check .
-          black --check .
+          uv run --frozen ruff check .
+          uv run --frozen black --check .
       - name: Run tests
-        run: |
-          cd backend
-          pytest --cov=app --cov-report=term-missing
+        working-directory: backend
+        run: uv run --frozen pytest --cov=app --cov-report=term-missing
 
   frontend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # pnpm at frontend/package.json's "packageManager" version, Node from frontend/.nvmrc (the
+      # same 24.x as the Dockerfile's node base image).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.22.3'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-      - run: cd frontend && npm ci
-      - run: cd frontend && npm run lint
-      - run: cd frontend && npm run format:check
-      - run: cd frontend && npm test
-      - run: cd frontend && npm run build
-      - run: cd frontend && npm run build:check
+          node-version-file: frontend/.nvmrc
+          cache: 'pnpm'
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm lint
+        working-directory: frontend
+      - run: pnpm format:check
+        working-directory: frontend
+      - run: pnpm test
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
+      - run: pnpm build:check
+        working-directory: frontend
 
   # Phone-width checks: the production build served by the real backend, driven by Playwright
   # as an iPhone on WebKit (Safari's engine) and Chromium. See frontend/playwright.config.js.
   phone:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
+    env:
+      # Playwright starts scripts/e2e_server.py with the backend's uv-managed venv.
+      E2E_PYTHON: ${{ github.workspace }}/backend/.venv/bin/python
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: '3.11'
-          cache: 'pip'
-          cache-dependency-path: backend/requirements.txt
-      - run: pip install -r backend/requirements.txt
+          version: '0.13.13'
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install backend deps
+        working-directory: backend
+        run: uv sync --frozen --no-dev
+      # pnpm at frontend/package.json's "packageManager" version, Node from frontend/.nvmrc (the
+      # same 24.x as the Dockerfile's node base image).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.22.3'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-      - run: cd frontend && npm ci
-      - run: cd frontend && npm run build
-      - run: cd frontend && npx playwright install --with-deps webkit chromium
-      - run: cd frontend && npm run test:e2e
+          node-version-file: frontend/.nvmrc
+          cache: 'pnpm'
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
+      - run: pnpm exec playwright install --with-deps webkit chromium
+        working-directory: frontend
+      - run: pnpm test:e2e
+        working-directory: frontend
 
   docker:
     runs-on: ubuntu-latest

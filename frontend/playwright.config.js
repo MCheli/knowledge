@@ -1,6 +1,6 @@
-// Phone-width end-to-end checks (npm run test:e2e). They drive the production build served by
+// Phone-width end-to-end checks (pnpm test:e2e). They drive the production build served by
 // the real backend (scripts/e2e_server.py: fixture vault, dev login), emulating an iPhone on
-// WebKit (Safari's engine) and on Chromium. Build first: npm run build.
+// WebKit (Safari's engine) and on Chromium. Build first: pnpm build.
 import { defineConfig, devices } from '@playwright/test'
 
 const port = Number(process.env.E2E_PORT || 8791)
