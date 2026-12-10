@@ -1,7 +1,7 @@
 """Write the public demo's vault (Claudius Banks's made-up notes) into an empty folder.
 
-    python3 scripts/make_demo_vault.py --out /tmp/demo-vault
-    python3 scripts/make_demo_vault.py --out /tmp/demo-vault --today 2026-07-10
+    uv run --project backend python scripts/make_demo_vault.py --out /tmp/demo-vault
+    uv run --project backend python scripts/make_demo_vault.py --out /tmp/demo-vault --today 2026-07-10
 
 The same generator the demo container runs on every start (backend/app/services/demo_seed.py).
 """

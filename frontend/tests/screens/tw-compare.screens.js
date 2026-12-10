@@ -1,5 +1,5 @@
 // Tailwind 3 -> 4 comparison shots: the main pages at desktop and 390px width, light and dark.
-//   SHOTS_DIR=<dir> npx playwright test --config playwright.screens.config.js tw-compare
+//   SHOTS_DIR=<dir> pnpm exec playwright test --config playwright.screens.config.js tw-compare
 import { test } from '@playwright/test'
 
 const DIR = process.env.SHOTS_DIR

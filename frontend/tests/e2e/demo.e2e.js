@@ -1,6 +1,6 @@
 // The public demo end to end: enter as the persona, search, follow links, read the diary and
 // edit a note. Runs only against a demo deployment (skipped in the normal e2e run):
-//   python3 scripts/demo_server.py 8792 &   then   E2E_DEMO=1 E2E_BASE_URL=http://127.0.0.1:8792
+//   uv run --project backend python scripts/demo_server.py 8792 &   then   E2E_DEMO=1 E2E_BASE_URL=http://127.0.0.1:8792
 // or against the live demo with E2E_BASE_URL=https://knowledge-demo.markcheli.com.
 import { expect, test } from '@playwright/test'
 

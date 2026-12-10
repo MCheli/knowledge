@@ -2,10 +2,10 @@
 
 Fixture vault (a throwaway copy with tests/fixtures/e2e-extra laid over it, so phone-only
 fixtures such as a diary day with long metadata don't change the backend tests' counts), a
-throwaway data dir, dev login on, and the SPA from frontend/dist (run `npm run build` first).
+throwaway data dir, dev login on, and the SPA from frontend/dist (run `pnpm build` first).
 Playwright starts this itself (see frontend/playwright.config.js):
 
-    python3 scripts/e2e_server.py [port]        # from the repo root; default port 8791
+    uv run --project backend python scripts/e2e_server.py [port]   # repo root; default port 8791
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ DIST = ROOT / "frontend" / "dist"
 
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8791
 if not (DIST / "index.html").exists():
-    sys.exit(f"{DIST} has no index.html; run `npm run build` in frontend/ first")
+    sys.exit(f"{DIST} has no index.html; run `pnpm build` in frontend/ first")
 
 vault = Path(tempfile.mkdtemp(prefix="knowledge-e2e-vault-")) / "vault"
 shutil.copytree(ROOT / "tests" / "fixtures" / "vault", vault)

@@ -1,9 +1,9 @@
 """Serve the public demo locally: demo mode, a freshly generated vault, the built frontend.
 
-    python3 scripts/demo_server.py [port]        # from the repo root; default port 8792
+    uv run --project backend python scripts/demo_server.py [port]   # repo root; default port 8792
 
 A throwaway data dir holds the generated vault (Claudius Banks's made-up notes) and the app
-database, exactly as the demo container lays them out. Build the frontend first (npm run build).
+database, exactly as the demo container lays them out. Build the frontend first (pnpm build).
 frontend/tests/e2e/demo.e2e.js drives it (E2E_DEMO=1 E2E_BASE_URL=http://127.0.0.1:8792).
 """
 
@@ -19,7 +19,7 @@ DIST = ROOT / "frontend" / "dist"
 
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8792
 if not (DIST / "index.html").exists():
-    sys.exit(f"{DIST} has no index.html; run `npm run build` in frontend/ first")
+    sys.exit(f"{DIST} has no index.html; run `pnpm build` in frontend/ first")
 
 data = Path(tempfile.mkdtemp(prefix="knowledge-demo-"))
 for key in [k for k in os.environ if k.startswith("KNOWLEDGE_")]:

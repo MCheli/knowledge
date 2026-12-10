@@ -1,5 +1,5 @@
 // after-v3 screenshots of the nearly opaque tab bar, light and dark, for docs/screenshots/mobile-nav/:
-//   npx playwright test --config playwright.screens.config.js tabbar-v3
+//   pnpm exec playwright test --config playwright.screens.config.js tabbar-v3
 import { test } from '@playwright/test'
 
 const DIR = process.env.SHOTS_DIR || '../docs/screenshots/mobile-nav'

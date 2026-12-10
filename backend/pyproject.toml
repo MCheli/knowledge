@@ -1,3 +1,47 @@
+[project]
+name = "knowledge-backend"
+version = "0.1.0"
+description = "FastAPI backend of the Knowledge notes reader and editor (knowledge.markcheli.com)"
+# The Dockerfile and CI run Python 3.11.18 (.python-version); wheels are locked for it.
+requires-python = "==3.11.*"
+# Direct dependencies and the ranges we accept; uv.lock pins the exact versions that the
+# Dockerfile and CI install (`uv sync --frozen`), so a rebuild never pulls new library versions.
+dependencies = [
+    "fastapi>=0.165.1,<1.0",
+    "uvicorn[standard]>=0.55.0,<1.0",
+    "pydantic[email]>=2.14.3,<3.0",
+    "pydantic-settings>=2.16.4,<3.0",
+    "sqlalchemy>=2.1.10,<3.0",
+    "pyjwt>=2.10,<3.0",
+    "httpx>=0.29.0,<1.0",
+    "itsdangerous>=2.1,<3.0",
+    "authlib>=1.9.11,<2.0",
+    # The editor talks to basic-memory over MCP (streamable HTTP) with the official client.
+    "mcp>=2.3.0,<3.0",
+    # Vault parsing and rendering
+    "pyyaml>=6.0,<7.0",
+    "markdown-it-py>=3.0,<5.0",
+    "linkify-it-py>=2.0,<3.0",
+    "mdit-py-plugins>=0.4,<1.0",
+    "nh3>=0.2.17,<1.0",
+    "watchfiles>=0.21,<2.0",
+]
+
+[dependency-groups]
+# Test and lint tools: CI and local checks only, never in the image (uv sync --no-dev).
+dev = [
+    "pytest>=9.2.0,<10.0",
+    "pytest-cov>=7.1.0,<8.0",
+    "ruff>=0.17.5,<1.0",
+    "black>=26.10.1,<27.0",
+]
+
+[tool.uv]
+# An app, not an installable package: uv installs only the dependencies.
+package = false
+# The server is x86_64 Linux: the lock must carry manylinux wheels for it.
+required-environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
