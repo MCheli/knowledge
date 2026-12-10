@@ -73,7 +73,7 @@ All variables use the `KNOWLEDGE_` prefix; see `.env.example`.
 | `KNOWLEDGE_API_KEY_PEPPER` | HMAC pepper for `kn_` API keys. |
 | `KNOWLEDGE_OWNER_EMAIL` | The owner: sees everything, manages users, grants and keys. |
 | `KNOWLEDGE_ALLOWED_EMAILS` | Comma list of extra Google accounts allowed to sign in (as viewers). |
-| `KNOWLEDGE_BASIC_MEMORY_URL` | basic-memory's MCP endpoint (streamable HTTP), e.g. `http://basic-memory:8000/mcp`. Empty turns the editor off: every write answers 503. |
+| `KNOWLEDGE_BASIC_MEMORY_URL` | basic-memory's MCP endpoint (streamable HTTP), e.g. `http://basic-memory.basic-memory.svc.cluster.local:8000/mcp` in k3s. Empty turns the editor off: every write answers 503. |
 | `KNOWLEDGE_BASIC_MEMORY_PROJECT` | The basic-memory project holding the vault (default `main`). Its root must be the folder mounted at `KNOWLEDGE_VAULT_PATH`, so note paths mean the same thing on both sides. |
 | `KNOWLEDGE_BASIC_MEMORY_TIMEOUT_SECONDS` | Timeout for one MCP tool call (default 30). |
 | `KNOWLEDGE_SAVE_SETTLE_SECONDS` | How long a save waits for basic-memory's write to appear in the vault before reindexing (default 5). |
@@ -120,13 +120,14 @@ yesterday with month and year summaries, `01-about-me`, `02-systems` and a templ
 
 ## Notes MCP connector (`/mcp`)
 
-A claude.ai custom connector, `https://knowledge.markcheli.com/mcp`, with the same tools as
-homelab-mcp's notes connector (`backend/app/connector/`):
+A claude.ai custom connector, `https://knowledge.markcheli.com/mcp` (`backend/app/connector/`).
+It took over the notes tools of the retired homelab-mcp connector, with the same names,
+parameters and descriptions:
 
 - `notes_search`, `notes_read`, `notes_list`, `notes_find`, `notes_context`, `notes_recent`,
   `notes_write`, `notes_edit`: forwarded to basic-memory (`KNOWLEDGE_BASIC_MEMORY_URL`) with the
   project pinned, only those eight upstream tools, writes refused outside the vault or under
-  `templates/`, nothing deleted or moved. Same names, parameters and descriptions as homelab-mcp.
+  `templates/`, nothing deleted or moved.
 - `raw_list`, `raw_find`, `raw_read`, `raw_search`: read-only over the raw dumps
   (`KNOWLEDGE_RAW_DIR` plus `KNOWLEDGE_RAW_WORK_DIR` as `work-laptop`, the same path rules as the
   Raw area), replacing the Seafile tools for `05-raw`. Paths are relative to the raw folder; a
@@ -166,9 +167,9 @@ are not accepted on `/mcp`. Its tables live in `app.sqlite` as `mcp_oauth_*`. Th
 
 ## Editing: how a save works
 
-The vault mount is read-only and the app never opens a note for writing. [basic-memory]
-(https://github.com/basicmachines-co/basic-memory) (1.0.0, `ghcr.io/basicmachines-co/basic-memory`)
-owns the files; the app talks to its MCP server over streamable HTTP with the official `mcp`
+The vault mount is read-only and the app never opens a note for writing.
+[basic-memory](https://github.com/basicmachines-co/basic-memory) (1.0.0,
+`ghcr.io/basicmachines-co/basic-memory`) owns the files; the app talks to its MCP server over streamable HTTP with the official `mcp`
 Python client (`backend/app/services/basic_memory.py`), one short session per call, every call
 carrying `project=KNOWLEDGE_BASIC_MEMORY_PROJECT` and `output_format="json"`.
 
@@ -370,5 +371,16 @@ backend/        FastAPI app (app/), tests (tests/)
 frontend/       Vue app
 tests/fixtures/vault   Synthetic vault used by tests and the CI smoke test
 docker/         entrypoint
-docs/           API contracts for the other sessions (3D graph, editor, deploy)
+docs/           The 3D graph API contract (api-graph.md) and screenshots
 ```
+
+## Related
+
+- [Live demo](https://knowledge-demo.markcheli.com): the same image with a made-up vault.
+- [mcp-oauth](https://github.com/MCheli/mcp-oauth): the OAuth 2.1 server vendored for the
+  `/mcp` connector's sign-in.
+- [server.markcheli.com](https://server.markcheli.com)
+  ([source](https://github.com/MCheli/server-site)): the k3s server it runs on, and how that is
+  built and backed up.
+
+Built by [Mark Cheli](https://markcheli.com).
