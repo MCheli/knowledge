@@ -9,7 +9,8 @@ Same scope as the Seafile tools gave, nothing broader: the raw area is KNOWLEDGE
 KNOWLEDGE_RAW_WORK_DIR as its work-laptop folder, through app.services.raw's path rules (no
 absolute paths, `..`, hidden segments or symlink escapes); templates are the vault's templates/
 folder only. Reads are capped at MAX_READ_BYTES and come back in pages; the grep is bounded by
-file count, file size, matches and time. Nothing here writes, and nothing logs paths or text.
+file count, file size, matches and time. Nothing here writes, and nothing logs paths or text
+(each call logs only its tool name and caller, app.connector.caller).
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from app.config import settings
+from app.connector.caller import log_call
 from app.connector.notes import READ_ONLY
 from app.services import raw
 
@@ -345,6 +347,7 @@ def register_file_tools(mcp: MCPServer) -> list[str]:
         Paths are relative to the raw folder, e.g. "house-transcripts/2026"; a leading
         "05-raw/" (the Seafile path) is accepted.
         """
+        log_call("raw_list")
         return await anyio.to_thread.run_sync(_raw_list, path)
 
     async def raw_find(
@@ -360,6 +363,7 @@ def register_file_tools(mcp: MCPServer) -> list[str]:
         offset); only files changed at or after it are returned. E.g. the latest dumps:
         raw_find("mac-mini", name_glob="manifest.json", modified_since="2026-11-01").
         """
+        log_call("raw_find")
         return await anyio.to_thread.run_sync(_raw_find, path, name_glob, modified_since, limit)
 
     async def raw_read(path: str, offset: int = 0, max_chars: int = 60000) -> dict:
@@ -368,6 +372,7 @@ def register_file_tools(mcp: MCPServer) -> list[str]:
         Long files come back in pages: pass the returned next_offset as offset to
         continue. Binary files (images, PDFs) are reported, not returned.
         """
+        log_call("raw_read")
         return await anyio.to_thread.run_sync(_raw_read, path, offset, max_chars)
 
     async def raw_search(
@@ -380,10 +385,12 @@ def register_file_tools(mcp: MCPServer) -> list[str]:
         are searched, at most 400 files per call; skipped counts are reported. Narrow
         path (e.g. "house-transcripts/2026") to search older files.
         """
+        log_call("raw_search")
         return await anyio.to_thread.run_sync(_raw_search, query, path, case_sensitive, max_matches)
 
     async def template_list() -> dict:
         """List the note templates (templates/), e.g. "templates/Daily note template.md"."""
+        log_call("template_list")
         return await anyio.to_thread.run_sync(_template_list)
 
     async def template_read(name: str, offset: int = 0, max_chars: int = 60000) -> dict:
@@ -391,6 +398,7 @@ def register_file_tools(mcp: MCPServer) -> list[str]:
         template.md", or without ".md"). The templates are read-only; copy one into a new
         note with notes_write. Long files come back in pages via next_offset.
         """
+        log_call("template_read")
         return await anyio.to_thread.run_sync(_template_read, name, offset, max_chars)
 
     tools = [raw_list, raw_find, raw_read, raw_search, template_list, template_read]
