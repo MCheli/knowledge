@@ -91,6 +91,7 @@ def _ordinary(alias: str = "n") -> str:
 def get_note(conn: sqlite3.Connection, scope: AccessScope, path: str) -> sqlite3.Row | None:
     where, params = scope.sql("n")
     for candidate in (path, path + ".md") if not path.endswith(".md") else (path,):
+        # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
         row = conn.execute(
             f"SELECT {NOTE_COLUMNS} FROM notes n WHERE n.path = ? AND {where}",
             [candidate, *params],
@@ -109,6 +110,7 @@ def visible_link_targets(
 ) -> dict[str, dict[str, Any]]:
     """target_raw (normalised) -> {path, title, type} for links the caller may follow."""
     where, params = scope.sql("n")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT l.target_raw, l.target, n.title, n.type, n.date
             FROM links l JOIN notes n ON n.path = l.target
@@ -135,6 +137,7 @@ def outgoing_links(
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Distinct resolved targets in scope (with kinds), and the unresolved raw targets."""
     where, params = scope.sql("n")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT l.target, l.kind, l.alias, n.title, n.type, n.date, n.maps
             FROM links l JOIN notes n ON n.path = l.target
@@ -173,6 +176,7 @@ def relations_grouped(
 ) -> list[dict[str, Any]]:
     """Relations grouped by type; targets outside scope are shown as unlinked text."""
     where, params = scope.sql("n")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT l.kind, l.target_raw, l.alias, l.target,
                    CASE WHEN n.path IS NOT NULL AND {where} THEN n.path END AS visible_path,
@@ -211,6 +215,7 @@ def observations_grouped(conn: sqlite3.Connection, path: str) -> list[dict[str, 
 def backlinks(conn: sqlite3.Connection, scope: AccessScope, target: str) -> list[dict[str, Any]]:
     """Notes in scope linking to `target`, each with its context sentences."""
     where, params = scope.sql("n")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT n.path, n.title, n.heading, n.type, n.date, n.is_diary_day, n.is_underscore,
                    n.maps, l.kind, l.context
@@ -249,6 +254,7 @@ def diary_mentions(
     """Bases pattern 1: diary days (in scope) linking to the note, with the mention sentences."""
     where, params = scope.sql("n")
     order = "DESC" if descending else "ASC"
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT n.path, n.date, n.title, n.heading, l.context
             FROM links l JOIN notes n ON n.path = l.source
@@ -301,6 +307,7 @@ def map_table(
     sort: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     where, params = scope.sql("n")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT {NOTE_COLUMNS} FROM notes n
             WHERE EXISTS (SELECT 1 FROM note_maps m WHERE m.path = n.path AND m.key = ?
@@ -340,6 +347,7 @@ def map_table(
 def list_maps(conn: sqlite3.Connection, scope: AccessScope) -> list[dict[str, Any]]:
     where, params = scope.sql("n")
     where_m, params_m = scope.sql("x")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT {NOTE_COLUMNS},
                    (SELECT COUNT(*) FROM note_maps m JOIN notes x ON x.path = m.path
@@ -364,11 +372,13 @@ def find_map(conn: sqlite3.Connection, scope: AccessScope, name: str) -> sqlite3
     names = map_names(conn)
     path = names.path_for(name)
     if path is not None:
+        # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
         return conn.execute(
             f"""SELECT {NOTE_COLUMNS} FROM notes n
                 WHERE n.path = ? AND n.type = 'map' AND n.folder = 'maps' AND {where}""",
             [path, *params],
         ).fetchone()
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     return conn.execute(
         f"""SELECT {NOTE_COLUMNS} FROM notes n
             WHERE n.type = 'map' AND n.folder = 'maps' AND lower(n.title) = lower(?) AND {where}""",
@@ -415,6 +425,7 @@ def search(
     if not include_diary:
         extra += " AND n.is_diary_day = 0"
     exact = _norm(q)
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT {NOTE_COLUMNS},
                    bm25(notes_fts, 0.0, 10.0, 6.0, 1.0)
@@ -515,7 +526,9 @@ def explore(
         "words": "n.word_count DESC",
     }.get(sort, "COALESCE(n.updated, n.date) DESC")
     sql_where = " AND ".join(conds)
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     total = conn.execute(f"SELECT COUNT(*) FROM notes n WHERE {sql_where}", p).fetchone()[0]
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"SELECT {NOTE_COLUMNS} FROM notes n WHERE {sql_where} ORDER BY {order} LIMIT ? OFFSET ?",
         [*p, limit, offset],
@@ -532,6 +545,7 @@ def co_mentions(
         return {"days": [], "related": []}
     where, params = scope.sql("n")
     marks = ",".join("?" * len(paths))
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     days = conn.execute(
         f"""SELECT n.path, n.date, n.title, n.heading, n.summary_short
             FROM notes n
@@ -546,6 +560,7 @@ def co_mentions(
     if day_paths:
         where_t, params_t = scope.sql("t")
         dmarks = ",".join("?" * len(day_paths))
+        # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
         rows = conn.execute(
             f"""SELECT t.path, t.title, t.type, t.maps, COUNT(DISTINCT l.source) AS days
                 FROM links l JOIN notes t ON t.path = l.target
@@ -584,6 +599,7 @@ def recent(
 ) -> list[dict[str, Any]]:
     where, params = scope.sql("n")
     diary = "" if include_diary else " AND n.is_diary_day = 0"
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT {NOTE_COLUMNS} FROM notes n
             WHERE {where} AND {_ordinary('n')}{diary}
@@ -600,6 +616,7 @@ def recent(
 
 def diary_years(conn: sqlite3.Connection, scope: AccessScope) -> list[int]:
     where, params = scope.sql("n")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT DISTINCT substr(n.date, 1, 4) AS y FROM notes n
             WHERE n.is_diary_day = 1 AND {where} ORDER BY y DESC""",
@@ -610,6 +627,7 @@ def diary_years(conn: sqlite3.Connection, scope: AccessScope) -> list[int]:
 
 def diary_calendar(conn: sqlite3.Connection, scope: AccessScope, year: int) -> list[dict]:
     where, params = scope.sql("n")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT n.path, n.date, n.word_count, n.summary_short FROM notes n
             WHERE n.is_diary_day = 1 AND substr(n.date, 1, 4) = ? AND {where}
@@ -629,6 +647,7 @@ def diary_calendar(conn: sqlite3.Connection, scope: AccessScope, year: int) -> l
 
 def diary_day(conn: sqlite3.Connection, scope: AccessScope, date: str) -> sqlite3.Row | None:
     where, params = scope.sql("n")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     return conn.execute(
         f"SELECT {NOTE_COLUMNS} FROM notes n WHERE n.is_diary_day = 1 AND n.date = ? AND {where}",
         [date, *params],
@@ -639,11 +658,13 @@ def diary_neighbours(
     conn: sqlite3.Connection, scope: AccessScope, date: str
 ) -> tuple[str | None, str | None]:
     where, params = scope.sql("n")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     prev = conn.execute(
         f"""SELECT n.date FROM notes n WHERE n.is_diary_day = 1 AND n.date < ? AND {where}
             ORDER BY n.date DESC LIMIT 1""",
         [date, *params],
     ).fetchone()
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     nxt = conn.execute(
         f"""SELECT n.date FROM notes n WHERE n.is_diary_day = 1 AND n.date > ? AND {where}
             ORDER BY n.date ASC LIMIT 1""",
@@ -663,6 +684,7 @@ def diary_summaries(
         ("month", f"{DIARY_FOLDER}/{year}/{month}/_month-summary.md"),
         ("year", f"{DIARY_FOLDER}/{year}/_year-summary.md"),
     ):
+        # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
         row = conn.execute(
             f"SELECT n.path, n.title, n.heading FROM notes n WHERE n.path = ? AND {where}",
             [path, *params],
@@ -675,6 +697,7 @@ def diary_summaries(
 def on_this_day(conn: sqlite3.Connection, scope: AccessScope, month_day: str) -> list[dict]:
     """Diary days in other years with the same MM-DD."""
     where, params = scope.sql("n")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT n.path, n.date, n.title, n.heading, n.summary_short, n.word_count
             FROM notes n
@@ -726,6 +749,7 @@ def graph(
         return sql, params
 
     node_where, params = node_filter("n")
+    # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
     rows = conn.execute(
         f"""SELECT n.path, n.title, n.type, n.maps, n.status, n.word_count, n.summary_short,
                    n.updated, n.date
@@ -750,6 +774,7 @@ def graph(
     if nodes:
         # Edges between nodes in the set: both ends pass the same scoped node filter.
         target_where, target_params = node_filter("t")
+        # nosemgrep: sqlalchemy-execute-raw-query -- sqlite3; fragments are constants, values bound
         link_rows = conn.execute(
             f"""SELECT l.source, l.target, l.kind FROM links l
                 JOIN notes n ON n.path = l.source
