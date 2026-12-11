@@ -4,12 +4,14 @@ and that neither the SPA catch-all nor the app's own login get in its way."""
 from __future__ import annotations
 
 import json
+import logging
 
 from fastapi.testclient import TestClient
 
+from app.connector import caller
 from app.connector import server as connector
 from app.main import app
-from tests.conftest import MCP_AGENT_KEY
+from tests.conftest import MCP_AGENT_KEY, MCP_POD_KEY
 
 MCP_HEADERS = {
     "Accept": "application/json, text/event-stream",
@@ -91,6 +93,67 @@ def test_agent_key_acts_as_the_owner_only_while_configured(monkeypatch):
     assert connector.verify_agent_key("nope") is None
     monkeypatch.setattr(connector.settings, "MCP_AGENT_KEY_SHA256", None)
     assert connector.verify_agent_key(MCP_AGENT_KEY) is None
+
+
+def test_pod_key_lists_and_calls_tools(server):
+    init = initialize(server, MCP_POD_KEY)
+    assert init.status_code == 200, init.text
+    listed = rpc(server, "tools/list", token=MCP_POD_KEY)
+    assert listed.status_code == 200, listed.text
+    names = {t["name"] for t in listed.json()["result"]["tools"]}
+    assert {"notes_search", "notes_write", "raw_read", "template_read"} <= names
+
+
+def test_pod_key_acts_as_the_owner_only_while_configured(monkeypatch):
+    assert connector.verify_agent_key(MCP_POD_KEY) == "owner@example.com"
+    assert connector.verify_agent_key(MCP_POD_KEY + "x") is None
+    assert connector.verify_agent_key("") is None
+    # Unset turns the pod key off and leaves the agent key working.
+    monkeypatch.setattr(connector.settings, "MCP_POD_KEY_SHA256", None)
+    assert connector.verify_agent_key(MCP_POD_KEY) is None
+    assert connector.verify_agent_key(MCP_AGENT_KEY) == "owner@example.com"
+
+
+def test_wrong_and_unset_pod_key_are_refused(server, monkeypatch):
+    assert rpc(server, "tools/list", token="knmcp_pod_wrong").status_code == 401
+    monkeypatch.setattr(connector.settings, "MCP_POD_KEY_SHA256", None)
+    assert rpc(server, "tools/list", token=MCP_POD_KEY).status_code == 401
+
+
+def test_service_key_labels():
+    assert caller.service_key_label(MCP_POD_KEY) == "agent-pod"
+    assert caller.service_key_label(MCP_AGENT_KEY) == "agent"
+    assert caller.service_key_label("knmcp_other") is None
+
+
+def _call_template_read(server, token):
+    called = rpc(
+        server,
+        "tools/call",
+        {"name": "template_read", "arguments": {"name": "knowledge.md"}},
+        token,
+    )
+    assert called.status_code == 200, called.text
+    assert called.json()["result"].get("isError") is not True
+
+
+def _call_lines(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.name == "knowledge.connector.calls"]
+
+
+def test_pod_key_calls_are_logged_as_agent_pod(server, caplog):
+    caplog.set_level(logging.INFO, logger="knowledge.connector.calls")
+    _call_template_read(server, MCP_POD_KEY)
+    lines = _call_lines(caplog)
+    assert lines == ["mcp tool template_read called by agent-pod"]
+    assert MCP_POD_KEY not in caplog.text
+
+
+def test_agent_key_calls_are_logged_as_agent(server, caplog):
+    caplog.set_level(logging.INFO, logger="knowledge.connector.calls")
+    _call_template_read(server, MCP_AGENT_KEY)
+    assert _call_lines(caplog) == ["mcp tool template_read called by agent"]
+    assert MCP_AGENT_KEY not in caplog.text
 
 
 def test_allowlist_is_the_apps_own_setting():

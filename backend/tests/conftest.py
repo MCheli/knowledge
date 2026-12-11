@@ -73,3 +73,7 @@ os.environ["KNOWLEDGE_SAVE_SETTLE_SECONDS"] = "3"
 # The Notes MCP connector's agent key (tests/api/test_mcp_connector.py): only its sha256 is set.
 MCP_AGENT_KEY = "knmcp_agent_test_key_not_a_secret"
 os.environ["KNOWLEDGE_MCP_AGENT_KEY_SHA256"] = hashlib.sha256(MCP_AGENT_KEY.encode()).hexdigest()
+# The k3s Claude Code pods' key, the second service key (upper-case hex is accepted too).
+MCP_POD_KEY = "knmcp_pod_test_key_not_a_secret"
+MCP_POD_KEY_SHA256 = hashlib.sha256(MCP_POD_KEY.encode()).hexdigest()
+os.environ["KNOWLEDGE_MCP_POD_KEY_SHA256"] = MCP_POD_KEY_SHA256.upper()

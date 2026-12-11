@@ -126,9 +126,11 @@ class Settings(BaseSettings):
     # plus read-only raw_* and template_* tools. Sign-in is OAuth 2.1 through the vendored
     # mcp_oauth module (Google, then ALLOWED_EMAILS + OWNER_EMAIL). MCP_AGENT_KEY_SHA256 is the
     # sha256 hex of one agent key that may call /mcp as a Bearer token, acting as the owner;
-    # unset means no agent key works.
+    # unset means no agent key works. MCP_POD_KEY_SHA256 is the same for the key of the Claude
+    # Code pods on the home k3s cluster (also the owner; their calls are logged as "agent-pod").
     MCP_ENABLED: bool = True
     MCP_AGENT_KEY_SHA256: str | None = None
+    MCP_POD_KEY_SHA256: str | None = None
 
     # Dev-only login bypass. Honoured only outside production (see dev_login_enabled).
     DEV_LOGIN: bool = False
@@ -164,6 +166,7 @@ class Settings(BaseSettings):
         "GOOGLE_REDIRECT_URI",
         "DEMO_URL",
         "MCP_AGENT_KEY_SHA256",
+        "MCP_POD_KEY_SHA256",
         mode="before",
     )
     @classmethod

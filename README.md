@@ -90,7 +90,8 @@ All variables use the `KNOWLEDGE_` prefix; see `.env.example`.
 | `KNOWLEDGE_DEMO_MODE` | `true` makes this deployment the public demo (see [Public demo](#public-demo)). |
 | `KNOWLEDGE_DEMO_URL` | On the real deployment, the demo's URL: the login page links to it. |
 | `KNOWLEDGE_MCP_ENABLED` | Serve the Notes MCP connector at `/mcp` (default true; see below). |
-| `KNOWLEDGE_MCP_AGENT_KEY_SHA256` | sha256 hex of the one agent key that may call `/mcp` as a Bearer token, acting as the owner. Unset: only OAuth sign-ins work. |
+| `KNOWLEDGE_MCP_AGENT_KEY_SHA256` | sha256 hex of the agent key that may call `/mcp` as a Bearer token, acting as the owner (calls logged as caller `agent`). Unset: that key is off. |
+| `KNOWLEDGE_MCP_POD_KEY_SHA256` | sha256 hex of the second service key, for the Claude Code pods on the home k3s cluster: also a Bearer token acting as the owner, with the same scope as the owner's OAuth grant; its calls are logged as caller `agent-pod`. Unset: that key is off. With both keys unset only OAuth sign-ins work. |
 | `FORWARDED_ALLOW_IPS` | Read by uvicorn (`--proxy-headers`): addresses whose `X-Forwarded-*` headers are trusted, i.e. the edge nginx (in k3s the pod network, `10.42.0.0/16`). Default `127.0.0.1`. |
 
 ## Public demo
@@ -144,6 +145,13 @@ Google returns to the app's existing `/api/auth/google/callback`, which hands MC
 `KNOWLEDGE_OWNER_EMAIL` get a token (not the in-app allowlist); the app's own `kn_...` API keys
 are not accepted on `/mcp`. Its tables live in `app.sqlite` as `mcp_oauth_*`. The public demo
 (`KNOWLEDGE_DEMO_MODE=true`) never mounts it.
+
+Two service keys can stand in for a sign-in, each configured as its sha256 hex only and each
+acting as the owner: the agent key (`KNOWLEDGE_MCP_AGENT_KEY_SHA256`) and the k3s Claude Code
+pods' key (`KNOWLEDGE_MCP_POD_KEY_SHA256`). The connector keeps no audit table and basic-memory
+records no author, so every tool call is logged at INFO on the `knowledge.connector.calls`
+logger with its caller, never the token or the arguments: `mcp tool notes_write called by
+agent-pod` (or `agent`, or the signed-in email; `backend/app/connector/caller.py`).
 
 ## Access model
 

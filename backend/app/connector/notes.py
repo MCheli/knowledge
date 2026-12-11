@@ -15,7 +15,7 @@ for the two write tools only accepts vault-relative paths outside templates/.
 Each call opens its own short MCP session (initialize, one tools/call, close): a few
 milliseconds inside the cluster, and nothing to reconnect when basic-memory restarts. Calls
 time out well under Cloudflare's 100 s limit. Nothing here logs queries, identifiers or note
-text.
+text; each call logs only its tool name and caller (app.connector.caller).
 """
 
 from __future__ import annotations
@@ -26,6 +26,8 @@ from typing import Any, Literal
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
+
+from app.connector.caller import log_call
 
 log = logging.getLogger("knowledge.connector.notes")
 
@@ -51,6 +53,17 @@ UPSTREAM_TOOLS: dict[str, dict] = {
     "bm_edit": {},  # change part of one note; its `command` is the edit kind, kept as given
 }
 WRITE_TOOLS = frozenset({"bm_write", "bm_edit"})
+# basic-memory tool -> the notes_* tool that forwards to it (for the per-call log line).
+PUBLIC_NAMES = {
+    "bm_search": "notes_search",
+    "bm_read": "notes_read",
+    "bm_list": "notes_list",
+    "bm_find": "notes_find",
+    "bm_context": "notes_context",
+    "bm_project": "notes_recent",
+    "bm_write": "notes_write",
+    "bm_edit": "notes_edit",
+}
 # Caller-supplied arguments that choose a project or widen the scope are dropped.
 # (`command` is not in this set: bm_edit needs the caller's; bm_project's is forced above.)
 SCOPE_ARGS = frozenset({"project", "projects", "all_projects", "workspace"})
@@ -191,6 +204,7 @@ def register_notes_tools(
         return []
 
     async def forward(tool: str, **args) -> str:
+        log_call(PUBLIC_NAMES.get(tool, tool))
         try:
             return await bridge.call(tool, args)
         except NotesError as e:

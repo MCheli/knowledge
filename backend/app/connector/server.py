@@ -8,21 +8,23 @@ claude.ai registers, the person signs in with Google through this app's existing
 allowed emails (KNOWLEDGE_ALLOWED_EMAILS + KNOWLEDGE_OWNER_EMAIL) get a token. Its tables live
 in app.sqlite under the prefix "mcp_oauth_", beside the app's own (no Alembic here).
 
-One agent key may stand in for a sign-in (scripts, end-to-end checks): its sha256 hex is
-KNOWLEDGE_MCP_AGENT_KEY_SHA256 and it acts as the owner. The app's own API keys (kn_...) are
+Two service keys may stand in for a sign-in, both acting as the owner: the agent key (scripts,
+end-to-end checks; sha256 hex in KNOWLEDGE_MCP_AGENT_KEY_SHA256) and the k3s Claude Code pods'
+key (KNOWLEDGE_MCP_POD_KEY_SHA256). Every tool call is logged with its caller ("agent",
+"agent-pod" or the signed-in email; app.connector.caller). The app's own API keys (kn_...) are
 not accepted: they are scoped to the web reader, never to writes or the raw dumps.
 """
 
 from __future__ import annotations
 
 import hashlib
-import hmac
 import logging
 
 from fastapi import FastAPI
 from mcp.server.mcpserver import MCPServer
 
 from app.config import settings
+from app.connector.caller import service_key_label
 from app.connector.files import FILES_INSTRUCTIONS, register_file_tools
 from app.connector.notes import NOTES_INSTRUCTIONS, NotesBridge, register_notes_tools
 
@@ -58,13 +60,12 @@ def is_allowed(email: str) -> bool:
 
 
 def verify_agent_key(token: str) -> str | None:
-    """The owner's email for the one agent key, else None (the key is stored as sha256 only)."""
-    expected = settings.MCP_AGENT_KEY_SHA256
+    """The owner's email for the agent key or the pod key, else None (each key is stored as
+    sha256 only; see app.connector.caller)."""
     owner = settings.owner_email
-    if not expected or not owner or not token:
+    if not owner or not token:
         return None
-    digest = hashlib.sha256(token.encode()).hexdigest()
-    return owner if hmac.compare_digest(digest, expected.strip().lower()) else None
+    return owner if service_key_label(token) else None
 
 
 def state_secret() -> str:
@@ -99,7 +100,7 @@ def mount_connector(app: FastAPI):
 
     if not (settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET):
         logger.warning(
-            "Notes MCP connector: Google OAuth is not configured; only the agent key works."
+            "Notes MCP connector: Google OAuth is not configured; only the service keys work."
         )
     bridge = build_bridge()
     if bridge is None:
