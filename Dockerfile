@@ -11,7 +11,7 @@ COPY frontend/ ./
 RUN pnpm build
 
 # ---- Stage 2: Python deps (build toolchain lives here only) ----
-FROM python:3.11.18-slim AS python-deps
+FROM python:3.11.18-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS python-deps
 
 # uv installs into /opt/venv with this image's own Python (no download), bytecode compiled.
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
@@ -34,21 +34,23 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f
     uv sync --frozen --no-dev --no-install-project
 
 # ---- Stage 3: Backend runtime (no compiler, no curl) ----
-FROM python:3.11.18-slim AS runtime
+# Same tag and digest as python-deps; bump them together.
+FROM python:3.11.18-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PATH=/opt/venv/bin:$PATH \
     KNOWLEDGE_VAULT_PATH=/vault \
     KNOWLEDGE_DATA_DIR=/data
 
-# `upgrade` takes Debian security fixes newer than the base tag; the system pip/setuptools/wheel
-# are bumped too (the uv-built venv has none of its own).
+# `upgrade` takes Debian security fixes newer than the base tag (libc6 and friends). The app runs
+# from the uv-built /opt/venv, so the system pip, setuptools and wheel are removed rather than
+# upgraded: nothing uses them at runtime, and pip vendors setuptools 70.3.0, which scanners flag
+# and no pip release has replaced yet.
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
       ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir pip==26.3 setuptools==84.2.1 wheel==0.48.0
+    && python -m pip uninstall -y pip setuptools wheel
 
 COPY --from=python-deps /opt/venv /opt/venv
 
