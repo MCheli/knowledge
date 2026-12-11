@@ -4,13 +4,18 @@ Ported from homelab-mcp (83rr-poweredge infrastructure/homelab-mcp/app/notes.py)
 tool names, parameters, descriptions and behaviour, on the official `mcp` SDK instead of
 fastmcp. basic-memory indexes the notes vault on the server (the main copy since the
 2026-11-23 cut-over; the Seafile backup push follows it) and serves it over
-streamable HTTP inside the cluster, with no auth of its own. Its 1.0.0 image has no switch to
-hide tools, so this module forwards exactly the tools in UPSTREAM_TOOLS: the six read tools
-plus bm_write and bm_edit (every AI note write goes through basic-memory, behind this
-connector's OAuth). NotesBridge.call() refuses every other name (bm_delete, bm_move,
-bm_schema, bm_man, project create) before anything is sent, drops the project-selection
-arguments a caller might pass, pins `project` (and, for bm_project, the `command`) itself, and
-for the two write tools only accepts vault-relative paths outside templates/.
+streamable HTTP inside the cluster, with no auth of its own. This module forwards exactly the
+tools in UPSTREAM_TOOLS: the six read tools plus bm_write and bm_edit (every AI note write goes
+through basic-memory, behind this connector's OAuth). NotesBridge.call() refuses every other
+name (bm_delete, bm_move, bm_schema*, bm_man, project list/create) before anything is sent,
+drops the project-selection arguments a caller might pass, pins `project` (and, for
+bm_project, the `command`) itself, and for the two write tools only accepts vault-relative
+paths outside templates/.
+
+basic-memory 1.1.0 split 1.0.0's bm_project into bm_project_list / bm_project_create /
+bm_recent with no aliases. notes_recent calls bm_recent and, when the server doesn't offer it
+but offers bm_project (1.0.0), sends bm_project(command="recent") instead, in the same session
+(FALLBACKS). The other seven tools have the same names and arguments in both releases.
 
 Each call opens its own short MCP session (initialize, one tools/call, close): a few
 milliseconds inside the cluster, and nothing to reconnect when basic-memory restarts. Calls
@@ -48,11 +53,15 @@ UPSTREAM_TOOLS: dict[str, dict] = {
     "bm_list": {},
     "bm_find": {},
     "bm_context": {},
-    "bm_project": {"command": "recent"},  # the read-only command; list/create never
+    "bm_recent": {},  # basic-memory >= 1.1.0
+    "bm_project": {"command": "recent"},  # 1.0.0: the read-only command; list/create never
     "bm_write": {},  # create/replace one note
     "bm_edit": {},  # change part of one note; its `command` is the edit kind, kept as given
 }
 WRITE_TOOLS = frozenset({"bm_write", "bm_edit"})
+# Tool -> the older tool doing the same job, used when the server doesn't offer the first
+# (basic-memory 1.0.0 has bm_project(command="recent") where 1.1.0 has bm_recent).
+FALLBACKS = {"bm_recent": "bm_project"}
 # basic-memory tool -> the notes_* tool that forwards to it (for the per-call log line).
 PUBLIC_NAMES = {
     "bm_search": "notes_search",
@@ -60,6 +69,7 @@ PUBLIC_NAMES = {
     "bm_list": "notes_list",
     "bm_find": "notes_find",
     "bm_context": "notes_context",
+    "bm_recent": "notes_recent",
     "bm_project": "notes_recent",
     "bm_write": "notes_write",
     "bm_edit": "notes_edit",
@@ -117,8 +127,14 @@ class NotesBridge:
 
     async def call(self, tool: str, args: dict) -> str:
         sent = self.prepare(tool, args)  # allowlist check happens before any I/O
+        fallback = FALLBACKS.get(tool)
+        fallback_sent = self.prepare(fallback, args) if fallback else None
         try:
             async with self._client() as client:
+                if fallback:
+                    offered = {t.name for t in (await client.list_tools()).tools}
+                    if tool not in offered and fallback in offered:
+                        tool, sent = fallback, fallback_sent
                 result = await client.call_tool(tool, sent)
         except TimeoutError as e:
             raise NotesError(f"basic-memory didn't answer within {int(self.timeout)} s.") from e
@@ -368,7 +384,7 @@ def register_notes_tools(
         or a date. items: notes (default), observations, relations, or a mix.
         """
         return await forward(
-            "bm_project",
+            "bm_recent",
             since=since,
             items=items,
             page=page,
