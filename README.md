@@ -45,7 +45,7 @@ lint tools in its `dev` group, which the image leaves out): change one with
 locked in `frontend/pnpm-lock.yaml` (`pnpm add`, `pnpm update`).
 
 To index your own vault locally, set `KNOWLEDGE_VAULT_PATH` to its folder; the app never writes
-to it. To try the editor locally, run a basic-memory 1.0.0 whose project points at the same
+to it. To try the editor locally, run a basic-memory 1.0.0 or 1.1.0 whose project points at the same
 folder (`basic-memory mcp --transport streamable-http --port 8765 --project <name>`) and set
 `KNOWLEDGE_BASIC_MEMORY_URL=http://127.0.0.1:8765/mcp` and `KNOWLEDGE_BASIC_MEMORY_PROJECT`.
 
@@ -131,7 +131,9 @@ parameters and descriptions:
 - `notes_search`, `notes_read`, `notes_list`, `notes_find`, `notes_context`, `notes_recent`,
   `notes_write`, `notes_edit`: forwarded to basic-memory (`KNOWLEDGE_BASIC_MEMORY_URL`) with the
   project pinned, only those eight upstream tools, writes refused outside the vault or under
-  `templates/`, nothing deleted or moved.
+  `templates/`, nothing deleted or moved. `notes_recent` calls `bm_recent` (basic-memory 1.1.0)
+  and falls back to 1.0.0's `bm_project(command="recent")` when the server doesn't offer it;
+  the other seven tools are the same in both releases.
 - `raw_list`, `raw_find`, `raw_read`, `raw_search`: read-only over the raw dumps
   (`KNOWLEDGE_RAW_DIR` plus `KNOWLEDGE_RAW_WORK_DIR` as `work-laptop`, the same path rules as the
   Raw area), replacing the Seafile tools for `05-raw`. Paths are relative to the raw folder; a
@@ -179,7 +181,7 @@ agent-pod` (or `agent`, or the signed-in email; `backend/app/connector/caller.py
 ## Editing: how a save works
 
 The vault mount is read-only and the app never opens a note for writing.
-[basic-memory](https://github.com/basicmachines-co/basic-memory) (1.0.0,
+[basic-memory](https://github.com/basicmachines-co/basic-memory) (1.0.0 or 1.1.0,
 `ghcr.io/basicmachines-co/basic-memory`) owns the files; the app talks to its MCP server over streamable HTTP with the official `mcp`
 Python client (`backend/app/services/basic_memory.py`), one short session per call, every call
 carrying `project=KNOWLEDGE_BASIC_MEMORY_PROJECT` and `output_format="json"`.

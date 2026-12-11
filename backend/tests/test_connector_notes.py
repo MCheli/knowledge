@@ -37,8 +37,9 @@ BM_WRITE_TOOLS = ("bm_write", "bm_edit")  # forwarded as notes_write / notes_edi
 BM_BLOCKED_TOOLS = ("bm_delete", "bm_move")  # upstream has them; never reachable
 
 
-def make_fake_basic_memory(calls: list) -> MCPServer:
-    """An MCPServer that looks like basic-memory 1.0.0: read tools, write tools, bm_project."""
+def make_fake_basic_memory(calls: list, version: str = "1.0.0") -> MCPServer:
+    """An MCPServer that looks like basic-memory: read tools, write tools, and bm_project
+    (1.0.0) or bm_recent / bm_project_list / bm_project_create (1.1.0, no bm_project)."""
     fake = MCPServer("fake-basic-memory")
 
     def read_tool(tool_name):
@@ -90,7 +91,11 @@ def make_fake_basic_memory(calls: list) -> MCPServer:
 
         fake.add_tool(fn, name=tool_name, structured_output=False)
 
-    for tool_name in ("bm_search", "bm_read", "bm_list", "bm_find", "bm_context", "bm_project"):
+    project_tools = {
+        "1.0.0": ("bm_project",),
+        "1.1.0": ("bm_recent", "bm_project_list", "bm_project_create"),
+    }[version]
+    for tool_name in ("bm_search", "bm_read", "bm_list", "bm_find", "bm_context") + project_tools:
         read_tool(tool_name)
 
     def write_tool(tool_name):
@@ -133,9 +138,9 @@ def make_fake_basic_memory(calls: list) -> MCPServer:
 
 
 class Notes:
-    def __init__(self):
+    def __init__(self, version: str = "1.0.0"):
         self.calls: list = []
-        self.fake = make_fake_basic_memory(self.calls)
+        self.fake = make_fake_basic_memory(self.calls, version)
         self.bridge = NotesBridge(self.fake, project="main", timeout=10)
         self.server = build_server(self.bridge)
 
@@ -298,10 +303,70 @@ async def test_notes_search_forwards_with_project_pinned(notes):
 
 async def test_notes_read_and_recent_pin_project_and_command(notes):
     await call(notes, "notes_read", {"identifier": "02-systems/mac-mini.md", "section": "Agents"})
-    await call(notes, "notes_recent", {"since": "3d"})
+    out = await call(notes, "notes_recent", {"since": "3d"})
+    # basic-memory 1.0.0 has no bm_recent: the call falls back to bm_project(command="recent").
+    assert out == "bm_project in main: recent"
     assert [t for t, _ in notes.calls] == ["bm_read", "bm_project"]
     assert notes.calls[0][1]["project"] == "main" and notes.calls[0][1]["section"] == "Agents"
-    assert notes.calls[1][1]["command"] == "recent" and notes.calls[1][1]["project"] == "main"
+    assert notes.calls[1][1] == {
+        "project": "main",
+        "command": "recent",
+        "since": "3d",
+        "page": 1,
+        "page_size": 10,
+        "output_format": "text",
+    }
+
+
+async def test_notes_recent_uses_bm_recent_on_basic_memory_1_1():
+    notes = Notes("1.1.0")
+    out = await call(notes, "notes_recent", {"since": "24h", "items": ["note"]})
+    assert out == "bm_recent in main: "
+    tool, sent = one_call(notes)
+    assert tool == "bm_recent"
+    assert sent == {
+        "project": "main",
+        "since": "24h",
+        "items": ["note"],
+        "page": 1,
+        "page_size": 10,
+        "output_format": "text",
+    }  # no `command`: bm_recent has none
+
+
+@pytest.mark.parametrize("version", ["1.0.0", "1.1.0"])
+async def test_every_notes_tool_works_on_both_basic_memory_releases(version):
+    notes = Notes(version)
+    await call(notes, "notes_search", {"query": "x"})
+    await call(notes, "notes_read", {"identifier": "a.md"})
+    await call(notes, "notes_list", {})
+    await call(notes, "notes_find", {"name": "*.md"})
+    await call(notes, "notes_context", {"identifier": "a.md"})
+    await call(notes, "notes_recent", {})
+    await call(notes, "notes_write", {"content": "x", "identifier": "00-x/a.md"})
+    await call(
+        notes, "notes_edit", {"identifier": "00-x/a.md", "command": "append", "content": "y"}
+    )
+    recent = "bm_project" if version == "1.0.0" else "bm_recent"
+    assert [t for t, _ in notes.calls] == [
+        "bm_search",
+        "bm_read",
+        "bm_list",
+        "bm_find",
+        "bm_context",
+        recent,
+        "bm_write",
+        "bm_edit",
+    ]
+    assert all(sent["project"] == "main" for _, sent in notes.calls)
+
+
+@pytest.mark.parametrize("tool", ["bm_project_list", "bm_project_create"])
+async def test_1_1_project_tools_are_not_reachable(tool):
+    notes = Notes("1.1.0")
+    with pytest.raises(NotesError, match="isn't available"):
+        await notes.bridge.call(tool, {"name": "evil", "path": "/tmp"})
+    assert notes.calls == []
 
 
 @pytest.mark.parametrize("tool", BM_BLOCKED_TOOLS + ("bm_man", "bm_schema", "nope"))
@@ -441,8 +506,10 @@ async def test_startup_probe(notes):
     notes.bridge.target = "http://127.0.0.1:9/mcp"
     with pytest.raises(NotesError, match="isn't reachable"):
         await notes.bridge.probe()
-    notes.bridge.target = make_fake_basic_memory([])
-    assert set(await notes.bridge.probe()) >= set(notes_mod.UPSTREAM_TOOLS)
+    # Each release offers every allowed tool except the one its fallback replaces.
+    for version, absent in (("1.0.0", {"bm_recent"}), ("1.1.0", {"bm_project"})):
+        notes.bridge.target = make_fake_basic_memory([], version)
+        assert set(await notes.bridge.probe()) >= set(notes_mod.UPSTREAM_TOOLS) - absent
 
 
 async def test_no_notes_tools_without_a_bridge():
