@@ -18,7 +18,7 @@ every save is a call to basic-memory, the one tool that writes the vault (see
 ## Run locally
 
 Needs [uv](https://docs.astral.sh/uv/) (it fetches Python 3.11.18, pinned in
-`backend/.python-version`), Node 24.23.0 (`frontend/.nvmrc`) and pnpm 10 (`corepack enable`
+`backend/.python-version`), Node 24.24.0 (`frontend/.nvmrc`) and pnpm 10 (`corepack enable`
 picks up the version in `frontend/package.json`). From the repo root:
 
 ```sh

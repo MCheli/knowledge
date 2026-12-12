@@ -54,8 +54,13 @@ describe('home screen web app', () => {
   it('stops focus zoom without turning off pinch zoom, and loads the theme from a file', () => {
     expect(indexHtml).toContain('maximum-scale=1')
     expect(indexHtml).not.toContain('user-scalable')
-    // The CSP (script-src 'self') blocks inline scripts.
-    expect(indexHtml).not.toMatch(/<script>/)
+    // The CSP (script-src 'self') blocks inline scripts: every script is loaded from a file.
+    const scripts = new DOMParser().parseFromString(indexHtml, 'text/html').scripts
+    expect(scripts.length).toBeGreaterThan(0)
+    for (const script of scripts) {
+      expect(script.getAttribute('src')).toBeTruthy()
+      expect(script.textContent.trim()).toBe('')
+    }
     expect(existsSync(path.join(publicDir, 'theme-init.js'))).toBe(true)
   })
 })
