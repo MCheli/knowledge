@@ -21,14 +21,19 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 # [[Target]], [[Target|alias]], [[Target#heading]] (heading ignored), never nested brackets.
 WIKILINK_RE = re.compile(r"\[\[([^\[\]|#]+?)(?:#[^\[\]|]*)?(?:\|([^\[\]]*))?\]\]")
-OBSERVATION_RE = re.compile(r"^\s*[-*]\s+\[([^\]]+)\]\s*(.+?)\s*$")
 RELATION_RE = re.compile(r"^\s*[-*]\s+([a-z][a-z0-9_]*)\s+(\[\[[^\]]+\]\])")
-HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 FENCE_RE = re.compile(r"^(\s{0,3})(`{3,}|~{3,})\s*([^\s`]*)")
-COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 LIST_MARKER_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?")
-MD_LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
-SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\[\"'(])")
+
+# Headings, observations, comments, Markdown links, tags and sentence breaks are matched in one
+# pass over the text (a short anchored prefix pattern, then plain string scanning), so the time
+# stays proportional to the length of the note whatever it contains. Each helper below gives the
+# same result as the single regular expression it replaced; tests/test_parser_scanners.py holds
+# those expressions and compares the two.
+_HEADING_PREFIX_RE = re.compile(r"^(#{1,6})\s+")
+_OBSERVATION_PREFIX_RE = re.compile(r"^\s*[-*]\s+\[([^\]]+)\]")
+_SENTENCE_END_RE = re.compile(r"[.!?]\s")
+_SENTENCE_START = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789[\"'(")
 
 FOLDER_TYPES = {
     "01-about-me": "about",
@@ -184,13 +189,105 @@ def wikilink_target(value: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def match_heading(line: str) -> tuple[int, str] | None:
+    """(level, text) when `line` (one line, no newline) is an ATX heading, else None.
+
+    `#` to `######`, whitespace, then the text; closing `#`s and the whitespace around them are
+    dropped. A heading whose text is only `#`s keeps one of them, as before.
+    """
+    m = _HEADING_PREFIX_RE.match(line)
+    if not m:
+        return None
+    level = len(m.group(1))
+    rest = line[m.end() :]
+    if not rest:
+        # Only whitespace after the #s: an (empty) heading when there are two or more.
+        return (level, "") if m.end() - level >= 2 else None
+    text = rest.rstrip().rstrip("#").rstrip()
+    return level, (text or rest[0]).strip()
+
+
+def match_observation(line: str) -> tuple[str, str] | None:
+    """(category, text) for a `- [category] text` line (one line, no newline), else None."""
+    m = _OBSERVATION_PREFIX_RE.match(line)
+    if not m or m.end() == len(line):
+        return None
+    return m.group(1).strip(), line[m.end() :].strip()
+
+
 def _blank_comments(text: str) -> str:
     """Replace HTML comment contents with spaces, keeping line numbers stable."""
+    out: list[str] = []
+    pos = 0
+    while True:
+        start = text.find("<!--", pos)
+        if start < 0:
+            break
+        end = text.find("-->", start + 4)
+        if end < 0:
+            break
+        out.append(text[pos:start])
+        out.append(re.sub(r"[^\n]", " ", text[start : end + 3]))
+        pos = end + 3
+    out.append(text[pos:])
+    return "".join(out)
 
-    def repl(m: re.Match) -> str:
-        return re.sub(r"[^\n]", " ", m.group(0))
 
-    return COMMENT_RE.sub(repl, text)
+def _strip_md_links(text: str) -> str:
+    """`[label](target)` -> `label`."""
+    out: list[str] = []
+    pos = 0
+    i = text.find("[")
+    while i >= 0:
+        j = text.find("]", i + 1)
+        if j < 0:
+            break
+        if not text.startswith("(", j + 1):
+            # Every "[" before this "]" closes at the same place, so none of them is a link.
+            i = text.find("[", j + 1)
+            continue
+        k = text.find(")", j + 2)
+        if k < 0:
+            break
+        out.append(text[pos:i])
+        out.append(text[i + 1 : j])
+        pos = k + 1
+        i = text.find("[", pos)
+    out.append(text[pos:])
+    return "".join(out)
+
+
+def _strip_tags(text: str) -> str:
+    """Drop `<...>` runs (at least one character between the brackets)."""
+    out: list[str] = []
+    pos = 0
+    i = text.find("<")
+    while i >= 0:
+        j = text.find(">", i + 1)
+        if j < 0:
+            break
+        if j > i + 1:
+            out.append(text[pos:i])
+            pos = j + 1
+        i = text.find("<", j + 1)
+    out.append(text[pos:])
+    return "".join(out)
+
+
+def _split_sentences(text: str) -> list[str]:
+    """Split after `.`, `!` or `?` where whitespace is followed by a capital, digit or opener."""
+    parts: list[str] = []
+    last = 0
+    n = len(text)
+    for m in _SENTENCE_END_RE.finditer(text):
+        end = m.end()
+        while end < n and text[end].isspace():
+            end += 1
+        if end < n and text[end] in _SENTENCE_START:
+            parts.append(text[last : m.end() - 1])
+            last = end
+    parts.append(text[last:])
+    return parts
 
 
 def scan_body(
@@ -227,11 +324,11 @@ def scan_body(
             fence = (m.group(2), len(m.group(1)), m.group(3).lower())
             current.lines.append(line)
             continue
-        h = HEADING_RE.match(clean[i])
-        if h and len(h.group(1)) <= 2:
+        h = match_heading(clean[i])
+        if h and h[0] <= 2:
             current.end = i
             sections.append(current)
-            current = Section(h.group(2).strip(), len(h.group(1)), i, i, [line])
+            current = Section(h[1], h[0], i, i, [line])
             continue
         current.lines.append(line)
     if fence is not None and fence[2] == "base":
@@ -255,16 +352,16 @@ def _section_key(heading: str | None) -> str:
 def plain_text(markdown: str) -> str:
     """Strip wikilinks, markdown links and emphasis for snippets and summaries."""
     out = WIKILINK_RE.sub(lambda m: (m.group(2) or m.group(1)).strip(), markdown)
-    out = MD_LINK_RE.sub(lambda m: m.group(1), out)
+    out = _strip_md_links(out)
     out = re.sub(r"[*_`]{1,3}", "", out)
-    out = re.sub(r"<[^>]+>", "", out)
+    out = _strip_tags(out)
     return re.sub(r"\s+", " ", out).strip()
 
 
 def sentence_around(line: str, needle: str) -> str:
     """The sentence of `line` containing `needle` (a raw [[link]]), as plain text."""
     stripped = LIST_MARKER_RE.sub("", line.strip()).lstrip("> ")
-    parts = SENTENCE_SPLIT_RE.split(stripped)
+    parts = _split_sentences(stripped)
     for part in parts:
         if needle in part:
             return plain_text(part)[:300]
@@ -285,7 +382,7 @@ def paragraphs_by_line(clean: list[str]) -> list[str]:
         end = start + 1
         while end < len(clean):
             nxt = clean[end]
-            if not nxt.strip() or HEADING_RE.match(nxt) or LIST_MARKER_RE.match(nxt):
+            if not nxt.strip() or match_heading(nxt) or LIST_MARKER_RE.match(nxt):
                 break
             if nxt.lstrip().startswith((">", "|")) != clean[start].lstrip().startswith((">", "|")):
                 break
@@ -336,9 +433,9 @@ def extract_observations(sections: list[Section]) -> list[Observation]:
         if _section_key(s.heading) != "observations":
             continue
         for line in s.lines[1:]:
-            m = OBSERVATION_RE.match(line)
-            if m:
-                out.append(Observation(m.group(1).strip(), m.group(2).strip(), len(out)))
+            obs = match_observation(line)
+            if obs:
+                out.append(Observation(obs[0], obs[1], len(out)))
     return out
 
 

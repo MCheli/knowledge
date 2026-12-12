@@ -39,6 +39,7 @@ from app.services.basic_memory import (
     BasicMemoryError,
     NoteChange,
 )
+from app.vault.parser import match_heading
 
 logger = logging.getLogger("knowledge.demo")
 
@@ -136,9 +137,6 @@ def check_demo_database(db: Session) -> None:
 # ---------------------------------------------------------------------------
 
 
-_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
-
-
 def _headings(lines: list[str]) -> list[tuple[int, str, int]]:
     """[(level, heading, line index)] for every ATX heading outside code fences."""
     out = []
@@ -149,9 +147,9 @@ def _headings(lines: list[str]) -> list[tuple[int, str, int]]:
             continue
         if fence:
             continue
-        m = _HEADING_RE.match(line)
-        if m:
-            out.append((len(m.group(1)), m.group(2).strip(), i))
+        h = match_heading(line)
+        if h:
+            out.append((h[0], h[1], i))
     return out
 
 
