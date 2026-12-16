@@ -206,6 +206,12 @@
 .md-editor .cm-md-line-code .cm-md-mark {
   color: #7c828d;
 }
+/* The fence's text is tagged monospace too: no inline-code chip on the dark line */
+.md-editor .cm-md-line-code .cm-md-mono,
+.dark .md-editor .cm-md-line-code .cm-md-mono {
+  background: none;
+  padding: 0;
+}
 
 /* Tables: monospace so the pipes line up */
 .md-editor .cm-md-line-table {
