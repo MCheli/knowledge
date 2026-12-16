@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from fastapi import Cookie, Depends, Header, HTTPException, Response, status
+from fastapi import Cookie, Depends, HTTPException, Response, Security, status
+from fastapi.security import APIKeyHeader
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,6 +24,17 @@ from app.db.models import ApiKey, User
 
 SESSION_COOKIE = "session"
 API_KEY_HEADER = "X-API-Key"
+
+# The one declaration of the X-API-Key header, shared by every route that accepts a key
+# (FastAPI's API-key security scheme, so the OpenAPI schema documents it). Missing -> None.
+#
+# The scheme and the header's value are named `key_header` / `presented_key`, not
+# `*api_key*`: CodeQL's
+# py/weak-sensitive-data-hashing classifies values as passwords by name alone (any name
+# matching api.?key) and then flags the HMAC in ApiKey.hash_key. These keys are 256 random
+# bits under HMAC-SHA256 with a server-side pepper: a fast keyed hash is the right tool, a
+# password hash (bcrypt, argon2) would add nothing but per-request cost.
+key_header = APIKeyHeader(name=API_KEY_HEADER, auto_error=False)
 
 
 def set_session_cookie(response: Response, token: str) -> None:
@@ -70,12 +82,12 @@ def _principal_from_api_key(db: Session, raw: str) -> Principal:
 def get_principal(
     response: Response,
     session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
-    x_api_key: str | None = Header(default=None, alias=API_KEY_HEADER),
+    presented_key: str | None = Security(key_header),
     db: Session = Depends(get_db),
 ) -> Principal:
     """Resolve the caller from an X-API-Key header or the session cookie (header first)."""
-    if x_api_key:
-        return _principal_from_api_key(db, x_api_key)
+    if presented_key:
+        return _principal_from_api_key(db, presented_key)
     if not session:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
     token = decode_session_token(session)

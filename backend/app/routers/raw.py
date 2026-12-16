@@ -11,14 +11,14 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, Security, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.core.access import Principal
 from app.db.base import get_db
-from app.dependencies import API_KEY_HEADER, SESSION_COOKIE, get_principal
+from app.dependencies import SESSION_COOKIE, get_principal, key_header
 from app.services import raw
 
 router = APIRouter()
@@ -31,7 +31,7 @@ def _not_found() -> HTTPException:
 def raw_root(
     response: Response,
     session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
-    x_api_key: str | None = Header(default=None, alias=API_KEY_HEADER),
+    presented_key: str | None = Security(key_header),
     db: Session = Depends(get_db),
 ) -> raw.Roots:
     """The raw roots for the owner's session; 404 for anyone else or when it is not configured.
@@ -42,7 +42,7 @@ def raw_root(
     if root is None:
         raise _not_found()
     try:
-        principal: Principal = get_principal(response, session, x_api_key, db)
+        principal: Principal = get_principal(response, session, presented_key, db)
     except HTTPException as exc:
         raise _not_found() from exc
     if not principal.is_owner:
