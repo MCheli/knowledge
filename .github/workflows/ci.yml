@@ -14,9 +14,12 @@ on:
 permissions:
   contents: read
 
+# Jobs run on the self-hosted runners on Mark's R630 (label r630, free). A pull request
+# from a fork runs on GitHub's runners instead, so an outside contributor's code never
+# runs on the server (MCheli/.github README, "Runs, permissions and cost").
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork == true && 'ubuntu-latest' || 'r630' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Same uv as the Dockerfile; it fetches the Python in backend/.python-version (3.11.18,
@@ -42,7 +45,7 @@ jobs:
         run: uv run --frozen pytest --cov=app --cov-report=term-missing
 
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork == true && 'ubuntu-latest' || 'r630' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # pnpm at frontend/package.json's "packageManager" version, Node from frontend/.nvmrc (the
@@ -71,7 +74,7 @@ jobs:
   # Phone-width checks: the production build served by the real backend, driven by Playwright
   # as an iPhone on WebKit (Safari's engine) and Chromium. See frontend/playwright.config.js.
   phone:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork == true && 'ubuntu-latest' || 'r630' }}
     needs: [backend, frontend]
     env:
       # Playwright starts scripts/e2e_server.py with the backend's uv-managed venv.
@@ -106,7 +109,7 @@ jobs:
         working-directory: frontend
 
   docker:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork == true && 'ubuntu-latest' || 'r630' }}
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
