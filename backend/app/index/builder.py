@@ -2,6 +2,10 @@
 
 The build writes to a temporary file next to the index and swaps it in atomically, so readers
 never see a half-built index. A full rebuild of ~3,000 notes takes seconds.
+
+Each build gets its own temporary file (index.sqlite.<pid>.<random>.tmp), so two copies of the
+app sharing one data dir (the old and new pod during a rolling update) or two overlapping builds
+never write, delete or swap in each other's half-built file. The last finished build wins.
 """
 
 from __future__ import annotations
@@ -10,6 +14,7 @@ import json
 import logging
 import os
 import sqlite3
+import tempfile
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -24,6 +29,8 @@ from app.vault.resolver import LinkResolver
 logger = logging.getLogger("knowledge.index")
 
 INDEX_FILENAME = "index.sqlite"
+# A build's temporary file left behind by a killed process is removed after this long.
+STALE_TMP_SECONDS = 3600
 
 
 @dataclass
@@ -229,8 +236,31 @@ def write_index(
         conn.close()
 
 
+def _new_tmp_path(data_dir: Path) -> Path:
+    """A temporary index path that belongs to this build alone (created empty, mode 0600)."""
+    fd, name = tempfile.mkstemp(
+        prefix=f"{INDEX_FILENAME}.{os.getpid()}.", suffix=".tmp", dir=data_dir
+    )
+    os.close(fd)
+    return Path(name)
+
+
+def _remove_stale_tmp(data_dir: Path) -> None:
+    """Remove temporary index files that no build has touched for STALE_TMP_SECONDS.
+
+    Only old ones: a fresh one may be another copy's build in progress.
+    """
+    cutoff = time.time() - STALE_TMP_SECONDS
+    for path in data_dir.glob(f"{INDEX_FILENAME}*.tmp"):
+        try:
+            if path.stat().st_mtime < cutoff:
+                path.unlink()
+        except FileNotFoundError:
+            pass
+
+
 def build_index(vault: Path, data_dir: Path) -> BuildResult:
-    """Full rebuild: parse the vault, write index.sqlite.tmp, swap it into place."""
+    """Full rebuild: parse the vault, write a temporary file of its own, swap it into place."""
     if not vault.is_dir():
         raise FileNotFoundError(f"vault path is not a directory: {vault}")
     started = time.perf_counter()
@@ -238,9 +268,14 @@ def build_index(vault: Path, data_dir: Path) -> BuildResult:
     notes = parse_vault(vault)
     resolver = build_resolver([n for n, _ in notes])
     final = data_dir / INDEX_FILENAME
-    tmp = data_dir / (INDEX_FILENAME + ".tmp")
-    n_links, n_unresolved, n_obs = write_index(notes, resolver, tmp)
-    os.replace(tmp, final)
+    _remove_stale_tmp(data_dir)
+    tmp = _new_tmp_path(data_dir)
+    try:
+        n_links, n_unresolved, n_obs = write_index(notes, resolver, tmp)
+        os.replace(tmp, final)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     seconds = time.perf_counter() - started
     result = BuildResult(len(notes), n_links, n_unresolved, n_obs, seconds, final)
     set_status(

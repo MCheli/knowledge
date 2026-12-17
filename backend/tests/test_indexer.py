@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import sqlite3
+import threading
+import time
 from pathlib import Path
 
 import pytest
 
+from app.index import builder
 from app.index.builder import build_index, iter_markdown_files
 from app.vault.resolver import LinkResolver
 from tests.conftest import FIXTURE_VAULT
@@ -171,7 +175,7 @@ def test_rebuild_after_rename_is_consistent(tmp_path):
     assert alias_hit == "knowledge/Alice Renamed.md"
     assert second.unresolved > first.unresolved
     conn.close()
-    assert not (data / "index.sqlite.tmp").exists()
+    assert not list(data.glob("index.sqlite*.tmp"))
 
 
 def test_resolver_prefers_basename_over_alias_and_handles_paths():
@@ -194,3 +198,99 @@ def test_resolver_prefers_basename_over_alias_and_handles_paths():
 def test_build_index_requires_a_directory(tmp_path: Path):
     with pytest.raises(FileNotFoundError):
         build_index(tmp_path / "missing", tmp_path / "data").notes  # noqa: B018
+
+
+# Two copies of the app share one data dir during a rolling update (old and new pod), and each
+# builds the index at startup and on every vault change. Their builds must not collide.
+
+
+def _count_notes(index_path: Path) -> int:
+    conn = sqlite3.connect(index_path)
+    try:
+        return conn.execute("SELECT COUNT(*) FROM notes").fetchone()[0]
+    finally:
+        conn.close()
+
+
+def test_a_build_finishing_inside_another_does_not_break_it(tmp_path, monkeypatch):
+    """Copy B builds and swaps in its index while copy A's is written but not yet swapped.
+
+    With one shared temp file, B overwrote A's file and moved it away, so A's swap failed.
+    """
+    data = tmp_path / "data"
+    real_write = builder.write_index
+    tmp_paths: list[Path] = []
+
+    def write_then_let_the_other_copy_build(notes, resolver, out_path):
+        tmp_paths.append(out_path)
+        counts = real_write(notes, resolver, out_path)
+        if len(tmp_paths) == 1:
+            build_index(FIXTURE_VAULT, data)  # the other copy, start to finish
+        return counts
+
+    monkeypatch.setattr(builder, "write_index", write_then_let_the_other_copy_build)
+    result = build_index(FIXTURE_VAULT, data)
+    assert len(tmp_paths) == 2 and tmp_paths[0] != tmp_paths[1]
+    assert result.notes == 48
+    assert _count_notes(data / "index.sqlite") == 48
+    assert not list(data.glob("index.sqlite*.tmp"))
+
+
+def test_concurrent_builds_all_succeed(tmp_path):
+    data = tmp_path / "data"
+    errors: list[BaseException] = []
+
+    def run():
+        try:
+            for _ in range(3):
+                build_index(FIXTURE_VAULT, data)
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=run) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    assert _count_notes(data / "index.sqlite") == 48
+    assert not list(data.glob("index.sqlite*.tmp"))
+
+
+def test_temp_file_is_named_per_process(tmp_path):
+    first = builder._new_tmp_path(tmp_path)
+    second = builder._new_tmp_path(tmp_path)
+    assert first != second
+    for path in (first, second):
+        assert path.parent == tmp_path
+        assert path.name.startswith(f"index.sqlite.{os.getpid()}.")
+        assert path.name.endswith(".tmp")
+
+
+def test_failed_build_removes_its_temp_file(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+
+    def boom(notes, resolver, out_path):
+        out_path.write_bytes(b"half-built")
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(builder, "write_index", boom)
+    with pytest.raises(RuntimeError):
+        build_index(FIXTURE_VAULT, data)
+    assert not list(data.glob("index.sqlite*.tmp"))
+
+
+def test_only_stale_temp_files_are_cleaned_up(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    old = time.time() - builder.STALE_TMP_SECONDS - 60
+    stale = data / "index.sqlite.123.abc.tmp"
+    legacy = data / "index.sqlite.tmp"  # the old shared name
+    in_progress = data / "index.sqlite.456.def.tmp"  # another copy's build, just started
+    for path in (stale, legacy, in_progress):
+        path.write_bytes(b"x")
+    for path in (stale, legacy):
+        os.utime(path, (old, old))
+    build_index(FIXTURE_VAULT, data)
+    assert not stale.exists() and not legacy.exists()
+    assert in_progress.exists()
