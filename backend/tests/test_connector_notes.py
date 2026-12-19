@@ -438,6 +438,18 @@ async def test_notes_edit_keeps_its_command_and_pins_project(notes):
         {"title": "daily", "directory": "templates"},
         {"title": "x", "directory": "/templates/"},
         {"identifier": "file:///etc/hosts"},
+        {"identifier": "%2e%2e/x.md"},
+        {"identifier": "02-systems/%2E%2E/%2e%2e/x.md"},
+        {"identifier": "memory://../x"},
+        {"identifier": "memory:///etc/hosts"},
+        {"identifier": "memory://templates/daily"},
+        {"identifier": "memory://main/templates/daily"},
+        {"identifier": "main/templates/daily.md"},
+        {"identifier": " templates/daily.md"},
+        {"identifier": "templates%2Fdaily.md"},
+        {"identifier": "Templates\\daily.md"},
+        {"title": "daily", "directory": " templates "},
+        {"title": "daily", "directory": "main/templates"},
     ],
 )
 async def test_writes_stay_inside_the_vault_and_out_of_templates(notes, args):
@@ -454,6 +466,38 @@ async def test_writes_stay_inside_the_vault_and_out_of_templates(notes, args):
     # reads are not restricted the same way (permalinks, titles, memory:// URLs all work)
     await call(notes, "notes_read", {"identifier": "memory://main/02-systems/mac-mini"})
     assert len(notes.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    ["02-systems/mac-mini.md", "memory://main/02-systems/mac-mini", "main/02-systems/mac-mini"],
+)
+async def test_ordinary_write_paths_still_pass(notes, identifier):
+    await call(notes, "notes_edit", {"identifier": identifier, "command": "append", "content": "x"})
+    assert len(notes.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [
+        ("notes_read", {"identifier": "../../etc/passwd"}),
+        ("notes_read", {"identifier": "02-systems/%2e%2e/%2e%2e/x"}),
+        ("notes_read", {"identifier": "memory://main/../../x"}),
+        ("notes_list", {"path": "/../.."}),
+        ("notes_find", {"path": "03-diary/..\\..", "name": "*.md"}),
+        ("notes_search", {"query": "x", "path": "../"}),
+        ("notes_context", {"identifier": "../*"}),
+    ],
+)
+async def test_reads_cannot_climb_out_of_the_vault(notes, tool, args):
+    with pytest.raises(ToolError, match="vault"):
+        await call(notes, tool, args)
+    assert notes.calls == []
+    # the notes root, folders, patterns and titles with dots still read
+    await call(notes, "notes_list", {"path": "/"})
+    await call(notes, "notes_context", {"identifier": "02-systems/*"})
+    await call(notes, "notes_read", {"identifier": "Wait... what"})
+    assert len(notes.calls) == 3
 
 
 async def test_bridge_overrides_scope_and_command_arguments(notes):

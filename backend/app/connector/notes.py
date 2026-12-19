@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import logging
 from typing import Any, Literal
+from urllib.parse import unquote
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -81,6 +82,9 @@ SCOPE_ARGS = frozenset({"project", "projects", "all_projects", "workspace"})
 # folder is excluded: basic-memory doesn't index it (.bmignore) and the
 # templates carry placeholder front matter that must stay as it is.
 WRITE_PATH_ARGS = ("identifier", "directory")
+# Reads name notes more loosely (titles, permalinks, patterns); they only may not climb out.
+READ_PATH_ARGS = ("identifier", "path", "directory")
+MEMORY_URL = "memory://"
 NO_WRITE_PREFIXES = ("templates",)
 
 
@@ -120,7 +124,11 @@ class NotesBridge:
         if tool in WRITE_TOOLS:
             for key in WRITE_PATH_ARGS:
                 if key in clean:
-                    check_write_path(clean[key])
+                    check_write_path(clean[key], self.project)
+        else:
+            for key in READ_PATH_ARGS:
+                if key in clean:
+                    check_read_path(clean[key])
         clean.update(UPSTREAM_TOOLS[tool])
         clean["project"] = self.project
         return clean
@@ -158,29 +166,50 @@ class NotesBridge:
             raise NotesError(f"basic-memory isn't reachable ({type(e).__name__})") from e
 
 
-def check_write_path(value: str) -> None:
+def _forms(value: str) -> list[str]:
+    """The path as given and percent-decoded, with "/" as the only separator."""
+    text = str(value).strip().replace("\\", "/")
+    decoded = unquote(text).strip().replace("\\", "/")
+    return [text] if decoded == text else [text, decoded]
+
+
+def _segments(text: str) -> list[str]:
+    parts = [p.strip() for p in text.split("/")]
+    return [p for p in parts if p not in ("", ".")]
+
+
+def check_read_path(value: str) -> None:
+    """A note path, folder or pattern for a read tool: no ".." segments. Titles, permalinks,
+    memory:// URLs and "/" (the notes root) pass; basic-memory resolves them in the project."""
+    for text in _forms(value):
+        if "\x00" in text or ".." in _segments(text):
+            raise NotesError(f"{value!r} isn't a path inside the notes vault.")
+
+
+def check_write_path(value: str, project: str | None = None) -> None:
     """A note path for bm_write/bm_edit: relative, inside the vault, not under templates/.
 
     Permalinks and titles (which bm_edit also accepts) pass as long as they don't
-    look like an escape; basic-memory resolves them inside the project anyway.
+    look like an escape; basic-memory resolves them inside the project anyway. The same
+    path percent-encoded, as a memory:// URL or behind the project's name (the forms
+    basic-memory also takes) is checked as the path it names.
     """
-    text = str(value).replace("\\", "/")
-    parts = [p for p in text.split("/") if p not in ("", ".")]
-    if (
-        text.startswith(("/", "~"))
-        or ".." in parts
-        or "://" in text
-        and not text.startswith("memory://")
-    ):
-        raise NotesError(
-            f"{value!r} isn't a path inside the notes vault; use a relative path like "
-            '"02-systems/mac-mini.md".'
-        )
-    if parts and parts[0].lower() in NO_WRITE_PREFIXES:
-        raise NotesError(
-            "The templates folder is read-only (its placeholder front matter must stay as it is); "
-            "copy a template into a new note instead."
-        )
+    for text in _forms(value):
+        is_url = text.lower().startswith(MEMORY_URL)
+        rest = text[len(MEMORY_URL) :] if is_url else text
+        parts = _segments(rest)
+        if "\x00" in text or rest.startswith(("/", "~")) or ".." in parts or "://" in rest:
+            raise NotesError(
+                f"{value!r} isn't a path inside the notes vault; use a relative path like "
+                '"02-systems/mac-mini.md".'
+            )
+        if project and len(parts) > 1 and parts[0].lower() == project.strip().lower():
+            parts = parts[1:]
+        if parts and parts[0].lower() in NO_WRITE_PREFIXES:
+            raise NotesError(
+                "The templates folder is read-only (its placeholder front matter must stay as it is); "
+                "copy a template into a new note instead."
+            )
 
 
 def render(content) -> str:
