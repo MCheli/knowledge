@@ -6,13 +6,19 @@
  * query), is kept in sessionStorage and sent as X-API-Key. The camera flies forever in one mode:
  * the fragment's `mode`, else the server's KNOWLEDGE_AMBIENT_MODE (from /api/me), else Wander;
  * preview cards appear for notes near the camera unless privacy mode is on, which the fragment or a
- * window.postMessage({ type: 'privacy', value: true|false }) controls. Data refreshes every 30
- * minutes and the page keeps the last good graph through network trouble.
+ * window.postMessage({ type: 'privacy', value: true|false }) controls. A page that keeps this one in
+ * a hidden frame can stop the drawing with { type: 'visible', value: false } and start it again with
+ * true. Data refreshes every 30 minutes and the page keeps the last good graph through network trouble.
  */
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { ambientClient } from '@/api/graph'
 import { useDriftGraph } from '@/composables/useDriftGraph'
-import { createPrivacySwitch, parseFragment, resolveAmbientSession } from '@/lib/drift/ambientKey'
+import {
+  createPrivacySwitch,
+  parseFragment,
+  resolveAmbientSession,
+  visibleFromMessage,
+} from '@/lib/drift/ambientKey'
 import { detectTier, qualityFor, readEnvironment } from '@/lib/drift/device'
 import { DEFAULT_MODE, resolveAmbientMode, STILL } from '@/lib/drift/flight'
 import PreviewCards from '@/components/drift/PreviewCards.vue'
@@ -38,6 +44,7 @@ let refreshTimer = 0
 let retryTimer = 0
 let retries = 0
 let resizeObserver = null
+let shown = true // what the embedding page last said; true until it says otherwise
 const privacySwitch = createPrivacySwitch(false)
 
 function hasAllPositions() {
@@ -120,6 +127,10 @@ async function mountScene() {
 
 function onMessage(event) {
   privacySwitch.handleMessage(event)
+  const v = visibleFromMessage(event.data)
+  if (v === null || v === shown) return
+  shown = v
+  onVisibility()
 }
 function onHashChange() {
   const parsed = parseFragment(window.location.hash)
@@ -128,7 +139,7 @@ function onHashChange() {
 }
 function onVisibility() {
   if (!scene.value) return
-  document.hidden ? scene.value.pause() : scene.value.resume()
+  document.hidden || !shown ? scene.value.pause() : scene.value.resume()
 }
 
 onMounted(async () => {
@@ -169,6 +180,7 @@ onMounted(async () => {
   })
   resizeObserver.observe(container.value)
   await mountScene()
+  if (!shown) onVisibility() // told while the scene was still loading
   await load()
   refreshTimer = setInterval(load, REFRESH_MS)
   previewTimer = setInterval(() => {

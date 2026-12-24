@@ -363,6 +363,9 @@ mode can also be switched live from the embedding page:
 iframe.contentWindow.postMessage({ type: 'privacy', value: true }, 'https://knowledge.markcheli.com')
 ```
 
+A page that keeps the frame loaded but out of sight can stop its drawing the same way, with
+`{ type: 'visible', value: false }`, and start it again with `true` (it saves a small computer the work).
+
 To embed the page in a frame, set `KNOWLEDGE_AMBIENT_FRAME_ANCESTORS` to the embedding origin
 (for example `http://127.0.0.1:8765`); every other page stays unframeable.
 

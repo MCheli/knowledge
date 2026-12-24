@@ -3,6 +3,7 @@ import {
   createPrivacySwitch,
   parseFragment,
   privacyFromMessage,
+  visibleFromMessage,
   resolveAmbientSession,
   STORAGE_KEY,
   stripKey,
@@ -122,6 +123,9 @@ describe('privacy switch', () => {
     expect(privacyFromMessage({ type: 'other', value: true })).toBeNull()
     expect(privacyFromMessage('privacy')).toBeNull()
     expect(privacyFromMessage(null)).toBeNull()
+    expect(visibleFromMessage({ type: 'visible', value: false })).toBe(false)
+    expect(visibleFromMessage({ type: 'visible', value: true })).toBe(true)
+    expect(visibleFromMessage({ type: 'privacy', value: true })).toBeNull()
   })
 
   it('switches live and notifies subscribers once per change', () => {
