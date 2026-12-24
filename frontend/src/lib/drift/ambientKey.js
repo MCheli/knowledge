@@ -67,8 +67,13 @@ export function resolveAmbientSession(hash, storage) {
 }
 
 /** Interpret a postMessage payload; null when it is not a privacy switch. */
-export function privacyFromMessage(data) {
-  if (!data || typeof data !== 'object' || data.type !== 'privacy') return null
+export const privacyFromMessage = (data) => flagFromMessage(data, 'privacy')
+
+/** The embedding page saying whether the frame is on screen; null when it is not that message. */
+export const visibleFromMessage = (data) => flagFromMessage(data, 'visible')
+
+function flagFromMessage(data, type) {
+  if (!data || typeof data !== 'object' || data.type !== type) return null
   const v = data.value
   if (typeof v === 'boolean') return v
   if (typeof v === 'string') return ['1', 'true', 'yes', 'on'].includes(v.toLowerCase())
