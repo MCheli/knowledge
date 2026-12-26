@@ -450,6 +450,11 @@ async def test_notes_edit_keeps_its_command_and_pins_project(notes):
         {"identifier": "Templates\\daily.md"},
         {"title": "daily", "directory": " templates "},
         {"title": "daily", "directory": "main/templates"},
+        {"title": "../templates/daily", "directory": "03-diary"},
+        {"title": "templates/daily"},
+        {"title": "templates%2Fdaily", "directory": "."},
+        {"title": "templates\\daily", "directory": "main"},
+        {"title": "/etc/hosts"},
     ],
 )
 async def test_writes_stay_inside_the_vault_and_out_of_templates(notes, args):
@@ -474,6 +479,20 @@ async def test_writes_stay_inside_the_vault_and_out_of_templates(notes, args):
 )
 async def test_ordinary_write_paths_still_pass(notes, identifier):
     await call(notes, "notes_edit", {"identifier": identifier, "command": "append", "content": "x"})
+    assert len(notes.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"title": "Templates and how to use them", "directory": "02-systems"},
+        {"title": "templates"},
+        {"title": "2026-12-26", "directory": "03-diary"},
+        {"title": "sub/Mac mini", "directory": "02-systems"},
+    ],
+)
+async def test_ordinary_write_titles_still_pass(notes, args):
+    await call(notes, "notes_write", {"content": "x", **args})
     assert len(notes.calls) == 1
 
 
