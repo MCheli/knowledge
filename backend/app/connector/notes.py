@@ -125,6 +125,8 @@ class NotesBridge:
             for key in WRITE_PATH_ARGS:
                 if key in clean:
                     check_write_path(clean[key], self.project)
+            if tool == "bm_write" and "title" in clean:
+                check_write_title(clean["title"], clean.get("directory"), self.project)
         else:
             for key in READ_PATH_ARGS:
                 if key in clean:
@@ -210,6 +212,16 @@ def check_write_path(value: str, project: str | None = None) -> None:
                 "The templates folder is read-only (its placeholder front matter must stay as it is); "
                 "copy a template into a new note instead."
             )
+
+
+def check_write_title(title: str, directory: str | None = None, project: str | None = None) -> None:
+    """bm_write's title also names the file, so a title with a separator in it is checked as
+    the path it names, alone and under its directory. Plain titles pass as they are."""
+    if not any("/" in text for text in _forms(title)):
+        return
+    check_write_path(title, project)
+    if directory:
+        check_write_path(f"{directory}/{title}", project)
 
 
 def render(content) -> str:
