@@ -36,6 +36,12 @@ async function comeBack(page) {
 // null while a reload is under way (no page to ask).
 const sameDocument = (page) => page.evaluate(() => window.__sameDocument === true).catch(() => null)
 
+// A routed check still running when a test ends fails the run outside any test ("route.fetch:
+// Test ended"): let running handlers finish first.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'wait' })
+})
+
 test.beforeEach(async ({ page }) => {
   await page.clock.install()
   await devLogin(page)
@@ -76,4 +82,7 @@ test('shows the banner while a form is in progress, then reloads when it is clos
   await expect(page.locator('[data-field="title"]')).toHaveCount(0)
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect.poll(() => sameDocument(page)).toBe(false)
+  // The reloaded page checks again at once (through the route) and still sees the fake build:
+  // wait for that check to end in the loop guard's banner, so the test doesn't end mid-check.
+  await expect(page.getByTestId('update-banner')).toBeVisible()
 })
