@@ -57,8 +57,9 @@
   "pnpm": {
     "overrides": {
       "cross-spawn": "^7.1.2",
-      "minimatch": "^11.0.10",
-      "glob": "^14.0.3"
+      "minimatch": "^11.0.25",
+      "@isaacs/nonrecursive-glob-match": "^1.1.11",
+      "glob": "^15.0.14"
     }
   }
 }
